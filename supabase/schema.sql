@@ -104,3 +104,7 @@ alter table public.trip_members enable row level security;
 alter table public.places enable row level security;
 alter table public.place_comments enable row level security;
 alter table public.itinerary_items enable row level security;
+
+grant usage on schema public to service_role;
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
