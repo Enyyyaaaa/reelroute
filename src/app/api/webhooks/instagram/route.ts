@@ -209,7 +209,10 @@ async function handleInstagramEvent(
   }
 
   for (const att of attachments) {
-    console.log("[IG Webhook] 附件類型：", att.type, "有 title:", Boolean(att.payload?.title), "有 url:", Boolean(att.payload?.url));
+    console.log(
+      "[IG Webhook] 附件原始資料：",
+      JSON.stringify(att).slice(0, 500)
+    );
     if (att.payload?.title) {
       textPieces.push(`貼文原標題/文案：${att.payload.title}`);
     }

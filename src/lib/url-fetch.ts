@@ -51,8 +51,79 @@ export function extractFirstUrl(text: string): string | null {
   return match ? match[0] : null;
 }
 
+function isThreadsUrl(url: string): boolean {
+  return /(?:threads\.net|threads\.com)/i.test(url);
+}
+
 function isThreadsOrMetaUrl(url: string): boolean {
   return /(?:threads\.net|threads\.com|instagram\.com)/i.test(url);
+}
+
+/** Clean mobile tracking query params (?xmt=..., ?slof=...) so Threads oEmbed accepts the URL cleanly. */
+function cleanThreadsUrl(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    return `${u.origin}${u.pathname}`;
+  } catch {
+    return rawUrl;
+  }
+}
+
+/**
+ * Query Meta's official tokenless Threads oEmbed API (`graph.threads.net/oembed`).
+ * Works for public Threads posts without OAuth/App Review!
+ */
+async function fetchThreadsViaOEmbed(
+  rawUrl: string
+): Promise<FetchedUrlContext | null> {
+  const cleaned = cleanThreadsUrl(rawUrl);
+  const candidates = Array.from(
+    new Set([
+      cleaned,
+      cleaned.replace(/threads\.com/i, "threads.net"),
+      cleaned.replace(/threads\.net/i, "threads.com"),
+    ])
+  );
+
+  for (const targetUrl of candidates) {
+    for (const host of ["https://graph.threads.net", "https://graph.threads.com"]) {
+      try {
+        const endpoint = `${host}/oembed?url=${encodeURIComponent(targetUrl)}`;
+        const res = await fetch(endpoint, {
+          signal: AbortSignal.timeout(6000),
+          headers: { Accept: "application/json" },
+        });
+        if (!res.ok) continue;
+
+        const data = (await res.json()) as {
+          html?: string;
+          author_name?: string;
+          title?: string;
+        };
+
+        if (data.html) {
+          const textFromHtml = decodeHtmlEntities(
+            data.html
+              .replace(/<script[\s\S]*?<\/script>/gi, " ")
+              .replace(/<style[\s\S]*?<\/style>/gi, " ")
+              .replace(/<[^>]+>/g, " ")
+          );
+          if (textFromHtml.length >= 6) {
+            return {
+              url: cleaned,
+              title: data.title || data.author_name || "Threads 貼文",
+              description: textFromHtml.slice(0, 2000),
+              imageUrl: "",
+              snippet: "",
+            };
+          }
+        }
+      } catch {
+        // try next variant
+      }
+    }
+  }
+  return null;
 }
 
 async function fetchHtmlWithUA(url: string, userAgent: string): Promise<string | null> {
@@ -88,6 +159,12 @@ export async function fetchUrlContext(
     const parsed = new URL(url);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return null;
+    }
+
+    // 1. For Threads links, try Meta's official tokenless oEmbed API first
+    if (isThreadsUrl(url)) {
+      const oembedResult = await fetchThreadsViaOEmbed(url);
+      if (oembedResult) return oembedResult;
     }
 
     const userAgents = isThreadsOrMetaUrl(url)
