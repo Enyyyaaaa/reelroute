@@ -51,20 +51,28 @@ npm run dev
 2. **建立 Meta Developer App**：
    * 前往 [developers.facebook.com](https://developers.facebook.com/) → **我的應用程式 → 建立應用程式**。
    * 類型選擇 **商業（Business）**，建立完成後保持在 **開發中（Development Mode）**（免公開審核！）。
-3. **加入 Instagram API with Instagram Login**：
-   * 在左側或主頁「新增產品」找到 **Instagram** → 選擇 **Instagram API with Instagram Login**。
+3. **使用「API setup with Unified login」（Meta 新版應用程式專用）**：
+   * Meta 已將新應用程式的「含有 Instagram 登入的 API 設定」改為 **API setup with Unified login**（統一登入），**不需綁定 Facebook 粉專**，但需要先連結一個免費的 **商家資產管理組合（Business Portfolio）**：
+     * 在 **使用案例 → 自訂 → Instagram API → API setup with Unified login** 頁面上，若看到提示就點 **+ Business portfolio** 連結（或免費新建一個）。
+     * 接著在「**1. 設定應用程式**」點擊 **建立新設定**（系統會自動勾選 `instagram_basic`、`instagram_manage_messages` 等權限並設定為永不過期的系統用戶存取權杖 SUAT）。
 4. **加入測試人員（最關鍵，沒加收不到真實 DM！）**：
-   * 到 **角色 → 角色（Roles）** → 新增 **Instagram 測試人員（Instagram Testers）**：
+   * 到左側 **應用程式角色 → 角色（Roles）** → 新增 **Instagram 測試人員（Instagram Testers）**：
      * 把「**你的 Bot IG 專業帳號**」與「**你平常滑 Reels 的個人 IG 帳號（以及旅伴帳號）**」都加進去。
    * 用那些 IG 帳號登入網頁版或手機 IG → **設定 → 網站權限 → 應用程式和網站 → 測試人員邀請** → 點「**接受**」。
-5. **產生 IG Access Token**：
-   * 回到 **Instagram → API 設定（API Setup with Instagram Login）** → 幫 Bot IG 專業帳號點 **Generate Token**，勾選 `instagram_business_basic` 與 `instagram_business_manage_messages`。
-   * 把 Token 填入 Vercel 環境變數 `IG_ACCESS_TOKEN`（並可選擇填入「應用程式設定 → 基本資料」的 `IG_APP_SECRET`），重新 Redeploy Vercel。
+5. **產生存取權杖（Access Token）**：
+   * **方式 A（在 Unified Login 頁面產生）**：在 **API setup with Unified login** 下方的「產生存取權杖 / 測試帳號」區塊幫 Bot IG 專業帳號點 **Generate Token**（若頁面上只有 OAuth 登入網址，請看方式 B）。
+   * **方式 B（透過 Meta 企業管理平台產生永久系統用戶權杖 SUAT，最穩定）**：
+     1. 前往 [business.facebook.com/settings/system-users](https://business.facebook.com/settings/system-users)（選擇剛剛綁定的商家資產管理組合）。
+     2. 先在左側 **帳號 → Instagram 帳號** 確認你的 Bot IG 專業帳號已加入此商家資產管理組合。
+     3. 回到 **使用者 → 系統工作人員（System Users）** → 建立一個系統工作人員（角色選管理員）→ 點 **指派資產**，把你的 **Meta App** 與 **Bot IG 帳號** 指派給它。
+     4. 點 **產生新權杖（Generate Token）** → 選你的 App → 勾選 `instagram_basic` 與 `instagram_manage_messages` → 複製這組 `EAA...` 開頭的永久權杖！
+   * 把權杖填入 Vercel 環境變數 `IG_ACCESS_TOKEN`（程式會自動偵測 `EAA...` 並改走新版 `graph.facebook.com/{ig-account-id}/messages`，同時也相容舊版 `IG...` 權杖），並可選擇填入「應用程式設定 → 基本資料」的 `IG_APP_SECRET`，最後重新 Redeploy Vercel。
 6. **設定 Webhook 訂閱 `messages`**：
-   * 在同一個 **API Setup with Instagram Login** 頁面找到 **設定 Webhook（Configure Webhooks）**：
+   * 在同一個 **API setup with Unified login** 頁面往下捲找到 **設定 Webhook（Configure Webhooks）**（或左側 **Webhooks → Instagram**）：
      * **回呼網址（Callback URL）**：`https://你的專案.vercel.app/api/webhooks/instagram`
      * **驗證權杖（Verify Token）**：填入你在環境變數設的 `IG_WEBHOOK_VERIFY_TOKEN`（預設 `reelroute_verify_2026`）
    * 點「驗證並儲存」，接著在欄位清單把 **`messages`** 的訂閱開關打開！
+   * 若驗證成功但傳 DM 沒收到事件，確認在頁面上已把 Bot IG 帳號的 Webhook 訂閱開關打開（或用 `IG_ACCESS_TOKEN` 呼叫一次 `POST https://graph.facebook.com/v22.0/{BOT_IG_ACCOUNT_ID}/subscribed_apps?subscribed_fields=messages`）。
 7. **開始使用**：
    * 用個人 IG 帳號私訊 Bot 帳號傳送：`綁定 你的6碼房間碼 你的暱稱`（例如 `綁定 TYO482 小明`）。
    * 收到「✅ 成功綁定」後，去滑任何一則旅遊 IG Reel → 按紙飛機分享給 Bot → 約 10 秒就會收到 AI 整理好的卡片並自動出現在地圖上！

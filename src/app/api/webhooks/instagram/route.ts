@@ -53,6 +53,9 @@ export async function POST(request: NextRequest) {
   const signature = request.headers.get("x-hub-signature-256");
 
   if (!verifyMetaSignature(rawBody, signature)) {
+    console.error(
+      "[IG Webhook] 簽章驗證失敗 (x-hub-signature-256 mismatch)。請確認 IG_APP_SECRET 是否正確，或暫時清空該環境變數測試。"
+    );
     return NextResponse.json({ error: "Invalid signature" }, { status: 403 });
   }
 
@@ -60,27 +63,42 @@ export async function POST(request: NextRequest) {
   try {
     payload = JSON.parse(rawBody) as IgWebhookPayload;
   } catch {
+    console.error("[IG Webhook] 無法解析 JSON payload");
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
+
+  console.log("[IG Webhook] 收到 POST 事件：", {
+    object: payload.object,
+    entries: payload.entry?.length ?? 0,
+  });
 
   if (payload.object !== "instagram") {
     return NextResponse.json({ status: "ignored" }, { status: 200 });
   }
 
-  const events: IgMessagingEvent[] = [];
+  const events: Array<{ event: IgMessagingEvent; entryId?: string }> = [];
   for (const entry of payload.entry || []) {
     for (const msgEvent of entry.messaging || []) {
       if (msgEvent.message && !msgEvent.message.is_echo && msgEvent.sender?.id) {
-        events.push(msgEvent);
+        events.push({ event: msgEvent, entryId: entry.id });
       }
     }
   }
 
+  console.log("[IG Webhook] 可處理訊息數：", events.length);
+
   if (events.length > 0) {
     after(async () => {
-      for (const ev of events) {
+      for (const { event, entryId } of events) {
         try {
-          await handleInstagramEvent(ev);
+          console.log("[IG Webhook] 處理訊息：", {
+            senderId: event.sender?.id,
+            recipientId: event.recipient?.id,
+            entryId,
+            hasText: Boolean(event.message?.text),
+            attachmentsCount: event.message?.attachments?.length ?? 0,
+          });
+          await handleInstagramEvent(event, entryId);
         } catch (err) {
           console.error("[IG Webhook] 處理事件失敗：", err);
         }
@@ -91,8 +109,12 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ status: "EVENT_RECEIVED" }, { status: 200 });
 }
 
-async function handleInstagramEvent(event: IgMessagingEvent) {
+async function handleInstagramEvent(
+  event: IgMessagingEvent,
+  entryId?: string
+) {
   const senderId = event.sender?.id;
+  const botAccountId = event.recipient?.id || entryId;
   const message = event.message;
   if (!senderId || !message) return;
 
@@ -104,7 +126,7 @@ async function handleInstagramEvent(event: IgMessagingEvent) {
   if (text && attachments.length === 0) {
     const cmd = parseBotCommand(text);
     if (cmd) {
-      await handleCommand(senderId, cmd);
+      await handleCommand(senderId, cmd, botAccountId);
       return;
     }
   }
@@ -123,7 +145,8 @@ async function handleInstagramEvent(event: IgMessagingEvent) {
   if (!member) {
     await sendInstagramReply(
       senderId,
-      `哈囉！你還沒綁定旅遊房間喔 ✈️\n\n請先到網站建立或開啟旅程：\n${getAppUrl()}\n\n拿到 6 碼房間碼後，傳送：\n「綁定 房間碼 你的暱稱」\n例如：綁定 TYO482 小明\n綁定後就可以直接分享 IG Reels 給我自動整理景點囉！`
+      `哈囉！你還沒綁定旅遊房間喔 ✈️\n\n請先到網站建立或開啟旅程：\n${getAppUrl()}\n\n拿到 6 碼房間碼後，傳送：\n「綁定 房間碼 你的暱稱」\n例如：綁定 TYO482 小明\n綁定後就可以直接分享 IG Reels 給我自動整理景點囉！`,
+      botAccountId
     );
     return;
   }
@@ -137,7 +160,8 @@ async function handleInstagramEvent(event: IgMessagingEvent) {
   if (!tripRow) {
     await sendInstagramReply(
       senderId,
-      "找不到你綁定的旅程房間，請重新傳送「綁定 房間碼 你的暱稱」進行綁定。"
+      "找不到你綁定的旅程房間，請重新傳送「綁定 房間碼 你的暱稱」進行綁定。",
+      botAccountId
     );
     return;
   }
@@ -190,7 +214,8 @@ async function handleInstagramEvent(event: IgMessagingEvent) {
   if (!mediaBuffer && textPieces.length === 0) {
     await sendInstagramReply(
       senderId,
-      "我收到這則訊息了，但無法讀取其中的媒體或文字內容 😅 建議直接分享公開 IG Reel、傳送貼文截圖，或貼上 Threads 連結＋文字給我！"
+      "我收到這則訊息了，但無法讀取其中的媒體或文字內容 😅 建議直接分享公開 IG Reel、傳送貼文截圖，或貼上 Threads 連結＋文字給我！",
+      botAccountId
     );
     return;
   }
@@ -206,7 +231,8 @@ async function handleInstagramEvent(event: IgMessagingEvent) {
   if (extraction.places.length === 0) {
     await sendInstagramReply(
       senderId,
-      `已分析這則內容，但沒偵測到明確的旅遊地點名（摘要：${extraction.summary || "無"}）。\n你可以補一句店名或截圖再傳一次給我！`
+      `已分析這則內容，但沒偵測到明確的旅遊地點名（摘要：${extraction.summary || "無"}）。\n你可以補一句店名或截圖再傳一次給我！`,
+      botAccountId
     );
     return;
   }
@@ -236,19 +262,21 @@ async function handleInstagramEvent(event: IgMessagingEvent) {
 
   lines.push(`\n🗺️ 查看地圖與排行程：\n${getAppUrl()}/trips/${trip.room_code}`);
 
-  await sendInstagramReply(senderId, lines.join("\n"));
+  await sendInstagramReply(senderId, lines.join("\n"), botAccountId);
 }
 
 async function handleCommand(
   senderId: string,
-  cmd: NonNullable<ReturnType<typeof parseBotCommand>>
+  cmd: NonNullable<ReturnType<typeof parseBotCommand>>,
+  botAccountId?: string
 ) {
   const supabase = getSupabaseAdmin();
 
   if (cmd.type === "help") {
     await sendInstagramReply(
       senderId,
-      `🤖 ReelRoute 旅遊小幫手使用方式：\n\n1️⃣ 綁定旅程：傳送「綁定 房間碼 暱稱」\n   例：綁定 TYO482 小明\n2️⃣ 收藏地點：直接按 IG Reels 分享傳給我，或傳貼文截圖 / Threads 連結\n3️⃣ 切換旅程：傳送「切換 房間碼」\n4️⃣ 查看目前狀態：傳送「狀態」`
+      `🤖 ReelRoute 旅遊小幫手使用方式：\n\n1️⃣ 綁定旅程：傳送「綁定 房間碼 暱稱」\n   例：綁定 TYO482 小明\n2️⃣ 收藏地點：直接按 IG Reels 分享傳給我，或傳貼文截圖 / Threads 連結\n3️⃣ 切換旅程：傳送「切換 房間碼」\n4️⃣ 查看目前狀態：傳送「狀態」`,
+      botAccountId
     );
     return;
   }
@@ -267,14 +295,16 @@ async function handleCommand(
     if (!active || !active.trips) {
       await sendInstagramReply(
         senderId,
-        "你目前尚未綁定任何旅程。請傳送「綁定 房間碼 暱稱」開始使用！"
+        "你目前尚未綁定任何旅程。請傳送「綁定 房間碼 暱稱」開始使用！",
+        botAccountId
       );
       return;
     }
 
     await sendInstagramReply(
       senderId,
-      `📌 目前綁定旅程：【${active.trips.title}】\n房間碼：${active.trips.room_code}\n你的暱稱：${active.nickname}\n🗺️ 平台連結：${getAppUrl()}/trips/${active.trips.room_code}`
+      `📌 目前綁定旅程：【${active.trips.title}】\n房間碼：${active.trips.room_code}\n你的暱稱：${active.nickname}\n🗺️ 平台連結：${getAppUrl()}/trips/${active.trips.room_code}`,
+      botAccountId
     );
     return;
   }
@@ -289,7 +319,8 @@ async function handleCommand(
   if (!tripRow) {
     await sendInstagramReply(
       senderId,
-      `找不到房間碼「${cmd.roomCode}」喔！請確認網頁上的 6 碼房間碼是否輸入正確。`
+      `找不到房間碼「${cmd.roomCode}」喔！請確認網頁上的 6 碼房間碼是否輸入正確。`,
+      botAccountId
     );
     return;
   }
@@ -330,6 +361,7 @@ async function handleCommand(
 
   await sendInstagramReply(
     senderId,
-    `✅ 成功${cmd.type === "bind" ? "綁定" : "切換至"}【${trip.title}】(${trip.room_code})！\n\n現在滑到任何想去的 IG Reels、貼文截圖或 Threads 連結，直接傳給我就能自動整理進景點池囉 ✨\n🗺️ ${getAppUrl()}/trips/${trip.room_code}`
+    `✅ 成功${cmd.type === "bind" ? "綁定" : "切換至"}【${trip.title}】(${trip.room_code})！\n\n現在滑到任何想去的 IG Reels、貼文截圖或 Threads 連結，直接傳給我就能自動整理進景點池囉 ✨\n🗺️ ${getAppUrl()}/trips/${trip.room_code}`,
+    botAccountId
   );
 }

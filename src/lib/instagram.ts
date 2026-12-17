@@ -89,12 +89,18 @@ export async function downloadInstagramMedia(
   }
 }
 
-/** Send a DM text reply via Instagram API with Instagram Login (`graph.instagram.com`). */
+/**
+ * Send a DM text reply via Instagram Messaging API.
+ * Automatically supports:
+ * - Instagram API with Unified Login / Facebook Login (`graph.facebook.com`, `EAA...` tokens)
+ * - Legacy Instagram API with Instagram Login (`graph.instagram.com`, `IG...` tokens)
+ */
 export async function sendInstagramReply(
   recipientIgUserId: string,
-  text: string
+  text: string,
+  botIgAccountId?: string
 ): Promise<boolean> {
-  const token = process.env.IG_ACCESS_TOKEN;
+  const token = process.env.IG_ACCESS_TOKEN?.trim();
   if (!token) {
     console.warn("[IG Bot] IG_ACCESS_TOKEN 未設定，跳過回覆：", text);
     return false;
@@ -103,25 +109,39 @@ export async function sendInstagramReply(
   // Instagram DM max message length is 1000 chars
   const safeText = text.slice(0, 980);
 
+  const isLegacyIgLoginToken = token.startsWith("IG");
+  const graphVersion = process.env.IG_GRAPH_VERSION?.trim() || "v22.0";
+  const accountId = process.env.IG_ACCOUNT_ID?.trim() || botIgAccountId || "me";
+  const endpoint = isLegacyIgLoginToken
+    ? `https://graph.instagram.com/${graphVersion}/me/messages`
+    : `https://graph.facebook.com/${graphVersion}/${encodeURIComponent(accountId)}/messages`;
+
   try {
-    const res = await fetch(
-      `https://graph.instagram.com/v22.0/me/messages?access_token=${encodeURIComponent(token)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          recipient: { id: recipientIgUserId },
-          message: { text: safeText },
-        }),
-        signal: AbortSignal.timeout(10_000),
-      }
-    );
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        recipient: { id: recipientIgUserId },
+        message: { text: safeText },
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
 
     if (!res.ok) {
       const errBody = await res.text();
-      console.error("[IG Bot] 回覆 DM 失敗：", res.status, errBody);
+      console.error(
+        `[IG Bot] 回覆 DM 失敗 (${endpoint}, tokenPrefix=${token.slice(0, 4)})：`,
+        res.status,
+        errBody
+      );
       return false;
     }
+    console.log(
+      `[IG Bot] 回覆 DM 成功 (${endpoint}, tokenPrefix=${token.slice(0, 4)})`
+    );
     return true;
   } catch (err) {
     console.error("[IG Bot] 回覆 DM 發生例外：", err);
@@ -141,8 +161,8 @@ export function parseBotCommand(text: string): ParsedBotCommand {
   const clean = text.trim();
   if (!clean) return null;
 
-  // e.g. "綁定 TYO482 小明" or "加入 TYO482 小明" or "bind TYO482 Alex"
-  const bindMatch = /^(?:綁定|加入|bind|join)\s+([A-Za-z0-9]{4,10})(?:\s+(.+))?$/i.exec(
+  // e.g. "綁定 TYO482 小明" or "綁定：TYO482 小明" or "加入 TYO482 小明" or "bind TYO482 Alex"
+  const bindMatch = /^(?:綁定|加入|bind|join)[:：\s]+([A-Za-z0-9]{4,10})(?:[\s]+(.+))?$/i.exec(
     clean
   );
   if (bindMatch) {
