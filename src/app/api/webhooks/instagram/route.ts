@@ -5,6 +5,7 @@ import { ingestPlacesForTrip } from "@/lib/place-ingest";
 import { extractFirstUrl, fetchUrlContext } from "@/lib/url-fetch";
 import {
   downloadInstagramMedia,
+  extractTemplateAttachmentData,
   parseBotCommand,
   sendInstagramReply,
   verifyMetaSignature,
@@ -211,15 +212,52 @@ async function handleInstagramEvent(
   for (const att of attachments) {
     console.log(
       "[IG Webhook] 附件原始資料：",
-      JSON.stringify(att).slice(0, 500)
+      JSON.stringify(att).slice(0, 800)
     );
-    if (att.payload?.title) {
-      textPieces.push(`貼文原標題/文案：${att.payload.title}`);
+
+    const templateData = extractTemplateAttachmentData(att);
+    for (const t of templateData.texts) {
+      textPieces.push(`貼文原標題/卡片文字：${t}`);
     }
+
     if (att.type === "ig_reel" || att.type === "reel" || att.type === "video") {
       sourceType = "ig_reel";
     } else if (att.type === "image") {
       sourceType = "ig_post";
+    }
+
+    // Handle template card web URLs (e.g. Threads share cards inside `type: "template"`)
+    for (const linkUrl of templateData.urls) {
+      if (linkUrl.includes("threads.")) {
+        sourceType = "threads";
+        sourceUrl = linkUrl;
+      } else if (!sourceUrl) {
+        sourceUrl = linkUrl;
+      }
+      const ctx = await fetchUrlContext(linkUrl);
+      if (ctx) {
+        textPieces.push(
+          `連結標題：${ctx.title}\n連結摘要：${ctx.description}`
+        );
+        if (ctx.imageUrl && !mediaBuffer) {
+          const img = await downloadInstagramMedia(ctx.imageUrl);
+          if (img) {
+            mediaBuffer = img.buffer;
+            mediaMimeType = img.mimeType;
+          }
+        }
+      }
+    }
+
+    // Handle template card preview images
+    for (const imgUrl of templateData.imageUrls) {
+      if (!mediaBuffer) {
+        const img = await downloadInstagramMedia(imgUrl);
+        if (img) {
+          mediaBuffer = img.buffer;
+          mediaMimeType = img.mimeType;
+        }
+      }
     }
 
     if (att.payload?.url) {
@@ -235,7 +273,6 @@ async function handleInstagramEvent(
           mediaBuffer = downloaded.buffer;
           mediaMimeType = downloaded.mimeType;
         } else {
-          // If attachment URL is a web link (e.g. Threads share card), fetch its OG metadata + image
           const ctx = await fetchUrlContext(attUrl);
           if (ctx) {
             textPieces.push(

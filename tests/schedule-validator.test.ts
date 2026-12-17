@@ -10,7 +10,10 @@ import {
   parseTimeToMinutes,
   validateScheduledItem,
 } from "../src/lib/schedule-validator.ts";
-import { parseBotCommand } from "../src/lib/instagram.ts";
+import {
+  extractTemplateAttachmentData,
+  parseBotCommand,
+} from "../src/lib/instagram.ts";
 import { decodeHtmlEntities } from "../src/lib/url-fetch.ts";
 
 test("parseTimeToMinutes & formatMinutesToTime roundtrip", () => {
@@ -114,4 +117,27 @@ test("decodeHtmlEntities decodes Meta CJK numeric entities", () => {
     decodeHtmlEntities("&#x53f0;&#x5317;&#x5496;&#x5561;&#x5ef3; &amp; &#26481;&#20140;"),
     "台北咖啡廳 & 東京"
   );
+});
+
+test("extractTemplateAttachmentData reads Threads generic template cards", () => {
+  const res = extractTemplateAttachmentData({
+    type: "template",
+    payload: {
+      generic: {
+        elements: [
+          {
+            title: "東京澀谷必吃布丁咖啡廳",
+            subtitle: "@traveler on Threads",
+            image_url: "https://cdn.example.com/pudding.jpg",
+            default_action: {
+              url: "https://www.threads.net/@traveler/post/ABC123",
+            },
+          },
+        ],
+      },
+    },
+  });
+  assert.deepEqual(res.texts, ["東京澀谷必吃布丁咖啡廳", "@traveler on Threads"]);
+  assert.deepEqual(res.urls, ["https://www.threads.net/@traveler/post/ABC123"]);
+  assert.deepEqual(res.imageUrls, ["https://cdn.example.com/pudding.jpg"]);
 });

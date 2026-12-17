@@ -1,12 +1,66 @@
 import crypto from "crypto";
 
+export interface IgTemplateElement {
+  title?: string;
+  subtitle?: string;
+  image_url?: string;
+  url?: string;
+  default_action?: { type?: string; url?: string };
+  buttons?: Array<{ type?: string; title?: string; url?: string }>;
+}
+
 export interface IgAttachment {
   type: string;
   payload?: {
     url?: string;
     title?: string;
+    subtitle?: string;
+    image_url?: string;
     video_id?: string;
     sticker_id?: number;
+    elements?: IgTemplateElement[];
+    generic?: {
+      elements?: IgTemplateElement[];
+    };
+  };
+}
+
+/** Extract text snippets, web URLs, and image URLs from Meta `template` / generic card attachments (e.g. Threads shares). */
+export function extractTemplateAttachmentData(att: IgAttachment): {
+  texts: string[];
+  urls: string[];
+  imageUrls: string[];
+} {
+  const texts: string[] = [];
+  const urls: string[] = [];
+  const imageUrls: string[] = [];
+  const p = att.payload;
+  if (!p) return { texts, urls, imageUrls };
+
+  if (p.title) texts.push(p.title);
+  if (p.subtitle) texts.push(p.subtitle);
+  if (p.image_url) imageUrls.push(p.image_url);
+
+  const elements = [
+    ...(Array.isArray(p.elements) ? p.elements : []),
+    ...(Array.isArray(p.generic?.elements) ? p.generic.elements : []),
+  ];
+
+  for (const el of elements) {
+    if (el.title) texts.push(el.title);
+    if (el.subtitle) texts.push(el.subtitle);
+    if (el.image_url) imageUrls.push(el.image_url);
+    if (el.default_action?.url) urls.push(el.default_action.url);
+    if (el.url) urls.push(el.url);
+    for (const btn of el.buttons || []) {
+      if (btn.url) urls.push(btn.url);
+    }
+  }
+
+  return {
+    texts: Array.from(new Set(texts.filter(Boolean))),
+    urls: Array.from(new Set(urls.filter(Boolean))),
+    imageUrls: Array.from(new Set(imageUrls.filter(Boolean))),
   };
 }
 
