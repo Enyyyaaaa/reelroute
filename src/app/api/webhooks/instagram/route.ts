@@ -101,6 +101,13 @@ export async function POST(request: NextRequest) {
           await handleInstagramEvent(event, entryId);
         } catch (err) {
           console.error("[IG Webhook] 處理事件失敗：", err);
+          if (event.sender?.id) {
+            await sendInstagramReply(
+              event.sender.id,
+              "抱歉，剛剛分析這則內容時遇到一點暫時性錯誤 😅 請稍後再試一次，或直接傳貼文截圖／文字給我！",
+              event.recipient?.id || entryId
+            );
+          }
         }
       }
     });
@@ -186,13 +193,23 @@ async function handleInstagramEvent(
       const ctx = await fetchUrlContext(foundUrl);
       if (ctx) {
         textPieces.push(
-          `連結標題：${ctx.title}\n連結摘要：${ctx.description}\n頁面文字：${ctx.snippet}`
+          `連結標題：${ctx.title}\n連結摘要：${ctx.description}${
+            ctx.snippet ? `\n頁面文字：${ctx.snippet}` : ""
+          }`
         );
+        if (ctx.imageUrl && !mediaBuffer) {
+          const img = await downloadInstagramMedia(ctx.imageUrl);
+          if (img) {
+            mediaBuffer = img.buffer;
+            mediaMimeType = img.mimeType;
+          }
+        }
       }
     }
   }
 
   for (const att of attachments) {
+    console.log("[IG Webhook] 附件類型：", att.type, "有 title:", Boolean(att.payload?.title), "有 url:", Boolean(att.payload?.url));
     if (att.payload?.title) {
       textPieces.push(`貼文原標題/文案：${att.payload.title}`);
     }
@@ -202,11 +219,34 @@ async function handleInstagramEvent(
       sourceType = "ig_post";
     }
 
-    if (att.payload?.url && !mediaBuffer) {
-      const downloaded = await downloadInstagramMedia(att.payload.url);
-      if (downloaded) {
-        mediaBuffer = downloaded.buffer;
-        mediaMimeType = downloaded.mimeType;
+    if (att.payload?.url) {
+      const attUrl = att.payload.url;
+      if (attUrl.includes("threads.")) {
+        sourceType = "threads";
+        sourceUrl = attUrl;
+      }
+
+      if (!mediaBuffer) {
+        const downloaded = await downloadInstagramMedia(attUrl);
+        if (downloaded) {
+          mediaBuffer = downloaded.buffer;
+          mediaMimeType = downloaded.mimeType;
+        } else {
+          // If attachment URL is a web link (e.g. Threads share card), fetch its OG metadata + image
+          const ctx = await fetchUrlContext(attUrl);
+          if (ctx) {
+            textPieces.push(
+              `連結標題：${ctx.title}\n連結摘要：${ctx.description}`
+            );
+            if (ctx.imageUrl) {
+              const img = await downloadInstagramMedia(ctx.imageUrl);
+              if (img) {
+                mediaBuffer = img.buffer;
+                mediaMimeType = img.mimeType;
+              }
+            }
+          }
+        }
       }
     }
   }
@@ -214,7 +254,7 @@ async function handleInstagramEvent(
   if (!mediaBuffer && textPieces.length === 0) {
     await sendInstagramReply(
       senderId,
-      "我收到這則訊息了，但無法讀取其中的媒體或文字內容 😅 建議直接分享公開 IG Reel、傳送貼文截圖，或貼上 Threads 連結＋文字給我！",
+      "我收到這則訊息了，但這個連結可能被平台限制無法直接讀取 😅 建議直接把貼文「截圖」傳給我，或複製貼文文字貼上，AI 一樣能秒整理！",
       botAccountId
     );
     return;

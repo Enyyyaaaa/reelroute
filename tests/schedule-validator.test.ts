@@ -11,6 +11,7 @@ import {
   validateScheduledItem,
 } from "../src/lib/schedule-validator.ts";
 import { parseBotCommand } from "../src/lib/instagram.ts";
+import { decodeHtmlEntities } from "../src/lib/url-fetch.ts";
 
 test("parseTimeToMinutes & formatMinutesToTime roundtrip", () => {
   assert.equal(parseTimeToMinutes("09:30"), 570);
@@ -106,4 +107,11 @@ test("IG bot command parsing", () => {
   });
   assert.deepEqual(parseBotCommand("狀態"), { type: "status" });
   assert.equal(parseBotCommand("這間咖啡廳看起來好好喝"), null);
+});
+
+test("decodeHtmlEntities decodes Meta CJK numeric entities", () => {
+  assert.equal(
+    decodeHtmlEntities("&#x53f0;&#x5317;&#x5496;&#x5561;&#x5ef3; &amp; &#26481;&#20140;"),
+    "台北咖啡廳 & 東京"
+  );
 });

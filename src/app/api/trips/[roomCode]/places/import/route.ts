@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { extractPlacesWithGemini } from "@/lib/gemini";
 import { ingestPlacesForTrip } from "@/lib/place-ingest";
 import { extractFirstUrl, fetchUrlContext } from "@/lib/url-fetch";
+import { downloadInstagramMedia } from "@/lib/instagram";
 import type { SourceType, Trip } from "@/types/travel";
 
 export const maxDuration = 60;
@@ -86,8 +87,17 @@ export async function POST(
         const ctx = await fetchUrlContext(url);
         if (ctx && (ctx.title || ctx.description || ctx.snippet)) {
           textPieces.push(
-            `抓取到的網頁資訊：\n標題：${ctx.title}\n摘要：${ctx.description}\n內文片段：${ctx.snippet}`
+            `抓取到的網頁資訊：\n標題：${ctx.title}\n摘要：${ctx.description}${
+              ctx.snippet ? `\n內文片段：${ctx.snippet}` : ""
+            }`
           );
+          if (ctx.imageUrl && !mediaBuffer) {
+            const img = await downloadInstagramMedia(ctx.imageUrl);
+            if (img) {
+              mediaBuffer = img.buffer;
+              mediaMimeType = img.mimeType;
+            }
+          }
         }
       }
     }
