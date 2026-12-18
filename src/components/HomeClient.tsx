@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowRight, Loader2, X } from "lucide-react";
+import RollingDogScene, { LineDogMark } from "@/components/RollingDogScene";
 
 interface RecentTrip {
   room_code: string;
@@ -25,49 +26,6 @@ function defaultDates() {
     start: start.toISOString().slice(0, 10),
     end: end.toISOString().slice(0, 10),
   };
-}
-
-/** Minimal geometric ReelRoute emblem in the editorial Kelly Green, Vermilion, Marigold & Blush palette. */
-function ReelRouteEmblem({ size = 84 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 88 88"
-      fill="none"
-      aria-hidden="true"
-    >
-      {/* Warm Marigold tilted horizon oval */}
-      <ellipse
-        cx="44"
-        cy="44"
-        rx="30"
-        ry="20"
-        transform="rotate(-34 44 44)"
-        fill="#E45232"
-      />
-      <ellipse
-        cx="46"
-        cy="46"
-        rx="26"
-        ry="14"
-        transform="rotate(-34 46 46)"
-        fill="#FDFCF9"
-        fillOpacity="0.14"
-        stroke="#F0A036"
-        strokeWidth="3.5"
-      />
-      {/* Kelly Green route arc & destination dot */}
-      <path
-        d="M22 61C31 54 44 49 58 31"
-        stroke="#008F44"
-        strokeWidth="4.5"
-        strokeLinecap="round"
-      />
-      <circle cx="62" cy="25" r="6" fill="#008F44" />
-      <circle cx="23" cy="61" r="4.5" fill="#F6C8DC" />
-    </svg>
-  );
 }
 
 export default function HomeClient() {
@@ -258,7 +216,7 @@ export default function HomeClient() {
           aria-label="ReelRoute 首頁"
           className="flex items-center gap-2 cursor-pointer group"
         >
-          <ReelRouteEmblem size={30} />
+          <LineDogMark size={32} />
         </button>
 
         <nav className="flex items-center gap-6 text-xs sm:text-sm font-medium text-[#4E4B44]">
@@ -302,9 +260,9 @@ export default function HomeClient() {
       {/* Centered Poster-Style Hero */}
       <main className="flex-1 flex flex-col items-center justify-center px-6 pb-16 pt-4">
         <div className="w-full max-w-xl mx-auto flex flex-col items-center text-center">
-          {/* Iconic Brand Emblem */}
-          <div className="mb-5">
-            <ReelRouteEmblem size={92} />
+          {/* Playful Monoline Puppy Rolling on Meadow */}
+          <div className="mb-3">
+            <RollingDogScene />
           </div>
 
           {/* Bold Centered Wordmark */}
