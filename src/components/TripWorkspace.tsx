@@ -6,14 +6,17 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Check,
+  CheckCircle2,
   Compass,
   Copy,
   Instagram,
   List,
   Map as MapIcon,
+  MapPin,
   Plus,
   RefreshCw,
   Route,
+  UserRound,
   Users,
 } from "lucide-react";
 import type { Trip, TripFullPayload } from "@/types/travel";
@@ -25,7 +28,7 @@ import IntegrationModal from "@/components/IntegrationModal";
 const TravelMap = dynamic(() => import("@/components/TravelMap"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full flex items-center justify-center bg-[#EDEAE2] text-sm text-[#6B685F]">
+    <div className="w-full h-full bg-[#ECE8DF] animate-pulse flex items-center justify-center text-xs font-medium text-[#6B665D]">
       載入互動地圖中...
     </div>
   ),
@@ -34,18 +37,25 @@ const TravelMap = dynamic(() => import("@/components/TravelMap"), {
 export default function TripWorkspace({ roomCode }: { roomCode: string }) {
   const [data, setData] = useState<TripFullPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [nickname, setNickname] = useState("旅伴");
+  const [editingNick, setEditingNick] = useState(false);
+  const [nickDraft, setNickDraft] = useState("");
+
   const [mode, setMode] = useState<"pool" | "itinerary">("pool");
   const [mobileView, setMobileView] = useState<"panel" | "map">("panel");
   const [activeDay, setActiveDay] = useState<number | "all">("all");
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
-  const [relocatingPlaceId, setRelocatingPlaceId] = useState<string | null>(null);
+  const [relocatingPlaceId, setRelocatingPlaceId] = useState<string | null>(
+    null
+  );
 
   const [showImport, setShowImport] = useState(false);
   const [showIntegration, setShowIntegration] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [reordering, setReordering] = useState(false);
   const [overallTip, setOverallTip] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -55,24 +65,30 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
     setTimeout(() => setToast(null), 3200);
   }, []);
 
-  const fetchTrip = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/trips/${encodeURIComponent(roomCode)}`, {
-        cache: "no-store",
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setError(json.error || "找不到該旅程房間。");
-        return;
+  const fetchTrip = useCallback(
+    async (manualRefresh = false) => {
+      if (manualRefresh) setRefreshing(true);
+      try {
+        const res = await fetch(`/api/trips/${encodeURIComponent(roomCode)}`, {
+          cache: "no-store",
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          setError(json.error || "找不到該旅程房間。");
+          return;
+        }
+        setData(json as TripFullPayload);
+        setError(null);
+        if (manualRefresh) showToast("已同步最新景點與行程資料");
+      } catch {
+        setError("載入旅程資料失敗，請檢查網路連線。");
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
       }
-      setData(json as TripFullPayload);
-      setError(null);
-    } catch {
-      setError("載入旅程資料失敗，請檢查連線。");
-    } finally {
-      setLoading(false);
-    }
-  }, [roomCode]);
+    },
+    [roomCode, showToast]
+  );
 
   useEffect(() => {
     const saved = localStorage.getItem("reelroute_nickname");
@@ -80,13 +96,32 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
     fetchTrip();
   }, [fetchTrip]);
 
+  async function saveNickname(e: React.FormEvent) {
+    e.preventDefault();
+    const clean = nickDraft.trim();
+    if (!clean) {
+      setEditingNick(false);
+      return;
+    }
+    setNickname(clean);
+    localStorage.setItem("reelroute_nickname", clean);
+    setEditingNick(false);
+    await fetch(`/api/trips/${encodeURIComponent(roomCode)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nickname: clean }),
+    });
+    await fetchTrip();
+    showToast(`已切換暱稱為「${clean}」`);
+  }
+
   async function copyRoomInvite() {
     const url = window.location.href;
     await navigator.clipboard.writeText(
       `一起來規劃【${data?.trip.title || "旅程"}】！\n房間邀請碼：${roomCode}\n連結：${url}`
     );
     setCopiedCode(true);
-    showToast("已複製旅程邀請連結與房間碼！");
+    showToast("已複製旅程邀請連結與房間碼");
     setTimeout(() => setCopiedCode(false), 1800);
   }
 
@@ -111,7 +146,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
       lng,
       geo_precision: "manual",
     });
-    showToast("已更新地點精確座標！");
+    showToast("已更新地點精確座標");
   }
 
   async function handleDeletePlace(placeId: string) {
@@ -121,7 +156,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
     if (res.ok) {
       if (selectedPlaceId === placeId) setSelectedPlaceId(null);
       await fetchTrip();
-      showToast("已從景點池移除該地點。");
+      showToast("已從景點池移除該地點");
     }
   }
 
@@ -160,15 +195,15 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
       });
       const json = await res.json();
       if (!res.ok) {
-        showToast(json.error || "排程失敗，請稍後再試。");
+        showToast(json.error || "排程失敗，請稍後再試");
         return;
       }
       setOverallTip(json.overall_tip || null);
       setActiveDay("all");
       await fetchTrip();
-      showToast("AI 智慧動線行程規劃完成！");
+      showToast("AI 智慧動線行程規劃完成");
     } catch {
-      showToast("排程請求發生錯誤。");
+      showToast("排程請求發生錯誤");
     } finally {
       setGenerating(false);
     }
@@ -182,37 +217,69 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
       ai_note?: string;
     }>
   ) {
-    const res = await fetch(`/api/trips/${roomCode}/itinerary/reorder`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: nextItems }),
-    });
-    if (res.ok) {
-      await fetchTrip();
-      showToast("已重新計算動線時間與營業衝突檢查！");
+    setReordering(true);
+    try {
+      const res = await fetch(`/api/trips/${roomCode}/itinerary/reorder`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: nextItems }),
+      });
+      if (res.ok) {
+        await fetchTrip();
+        showToast("已重新計算動線時間與營業衝突檢查");
+      }
+    } finally {
+      setReordering(false);
     }
   }
 
+  // Split-screen skeleton loading state
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-sm text-[#6B685F]">
-        正在載入旅程空間 {roomCode}...
+      <div className="h-screen flex flex-col overflow-hidden bg-[#F9F8F4]">
+        <header className="h-15 bg-white border-b border-[#E5E1D8] px-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-[#F4F1EA] animate-pulse" />
+            <div className="space-y-1.5">
+              <div className="w-40 h-4 rounded-md bg-[#F4F1EA] animate-pulse" />
+              <div className="w-28 h-3 rounded-md bg-[#F4F1EA] animate-pulse" />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <div className="w-24 h-8 rounded-xl bg-[#F4F1EA] animate-pulse" />
+            <div className="w-20 h-8 rounded-xl bg-[#F4F1EA] animate-pulse" />
+          </div>
+        </header>
+        <div className="flex-1 flex min-h-0">
+          <div className="w-full lg:w-[460px] xl:w-[500px] border-r border-[#E5E1D8] p-4 space-y-3">
+            <div className="h-10 rounded-xl bg-[#EFECE4] animate-pulse" />
+            <div className="h-32 rounded-2xl bg-white border border-[#E5E1D8] animate-pulse" />
+            <div className="h-32 rounded-2xl bg-white border border-[#E5E1D8] animate-pulse" />
+            <div className="h-32 rounded-2xl bg-white border border-[#E5E1D8] animate-pulse" />
+          </div>
+          <div className="hidden lg:block flex-1 bg-[#ECE8DF] animate-pulse" />
+        </div>
       </div>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-4">
-        <div className="text-4xl">🗺️</div>
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-4 bg-[#F9F8F4]">
+        <div className="w-12 h-12 rounded-2xl bg-white border border-[#E5E1D8] flex items-center justify-center text-[#D94F3D]">
+          <MapPin className="w-6 h-6" />
+        </div>
         <h1 className="font-bold text-lg text-[#1C1B18]">
           {error || "找不到旅程房間"}
         </h1>
+        <p className="text-xs text-[#545049] max-w-xs">
+          請確認 6 碼房間邀請碼是否正確，或返回首頁建立新的旅遊房間。
+        </p>
         <Link
           href="/"
-          className="px-5 py-2.5 rounded-xl bg-[#E05A47] text-white text-sm font-semibold"
+          className="px-5 py-2.5 rounded-xl bg-[#D94F3D] hover:bg-[#BE4131] text-white text-sm font-semibold transition"
         >
-          返回首頁建立或重新加入
+          返回首頁
         </Link>
       </div>
     );
@@ -226,12 +293,13 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-[#F9F8F4]">
-      {/* Top Workspace Header */}
-      <header className="shrink-0 bg-white border-b border-[#E7E5DE] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-20">
-        <div className="flex items-center gap-3 min-w-0">
+      {/* Top Workspace Bar */}
+      <header className="shrink-0 bg-white border-b border-[#E5E1D8] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-20">
+        <div className="flex items-center gap-2.5 min-w-0">
           <Link
             href="/"
-            className="p-2 rounded-xl hover:bg-[#F4F2EC] text-[#57534E] transition"
+            aria-label="返回首頁"
+            className="p-2 rounded-xl hover:bg-[#F4F1EA] text-[#545049] transition"
             title="回首頁"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -242,9 +310,10 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 {trip.title}
               </h1>
               <button
+                type="button"
                 onClick={copyRoomInvite}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F4F2EC] hover:bg-[#E7E5DE] font-mono text-xs font-bold text-[#E05A47] cursor-pointer"
-                title="點擊複製邀請碼與連結"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F4F1EA] hover:bg-[#E5E1D8] font-mono tabular-nums text-xs font-bold text-[#D94F3D] transition cursor-pointer"
+                title="點擊複製房間邀請碼與連結"
               >
                 {trip.room_code}
                 {copiedCode ? (
@@ -254,12 +323,13 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 )}
               </button>
             </div>
-            <div className="flex items-center gap-2.5 text-[11px] text-[#6B685F]">
-              <span>
-                📍 {trip.destination} · {trip.start_date} ~ {trip.end_date}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#545049] tabular-nums">
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="w-3 h-3 text-[#6B665D]" />
+                {trip.destination} · {trip.start_date} ~ {trip.end_date}
               </span>
-              <span className="hidden sm:inline-flex items-center gap-1">
-                <Users className="w-3 h-3" />
+              <span className="hidden md:inline-flex items-center gap-1">
+                <Users className="w-3 h-3 text-[#6B665D]" />
                 {members.map((m) => m.nickname).join("、") || nickname}
               </span>
             </div>
@@ -267,25 +337,60 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Inline editable nickname chip for shared-link collaborators */}
+          {editingNick ? (
+            <form onSubmit={saveNickname} className="flex items-center gap-1">
+              <input
+                type="text"
+                autoFocus
+                value={nickDraft}
+                onChange={(e) => setNickDraft(e.target.value)}
+                onBlur={() => setEditingNick(false)}
+                placeholder="輸入暱稱"
+                className="w-24 px-2.5 py-1.5 rounded-xl border border-[#D94F3D] bg-white text-xs text-[#1C1B18]"
+              />
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setNickDraft(nickname);
+                setEditingNick(true);
+              }}
+              title="點擊更改你的顯示暱稱"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#E5E1D8] hover:bg-[#F4F1EA] text-xs font-medium text-[#545049] transition cursor-pointer"
+            >
+              <UserRound className="w-3.5 h-3.5 text-[#0F766E]" />
+              {nickname}
+            </button>
+          )}
+
           <button
-            onClick={() => fetchTrip()}
-            title="重新整理最新同步"
-            className="p-2 rounded-xl border border-[#E7E5DE] hover:bg-[#F4F2EC] text-[#57534E] cursor-pointer"
+            type="button"
+            onClick={() => fetchTrip(true)}
+            disabled={refreshing}
+            title="同步最新資料"
+            aria-label="同步最新資料"
+            className="p-2 rounded-xl border border-[#E5E1D8] hover:bg-[#F4F1EA] text-[#545049] transition cursor-pointer"
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw
+              className={`w-4 h-4 ${refreshing ? "animate-spin text-[#0F766E]" : ""}`}
+            />
           </button>
 
           <button
+            type="button"
             onClick={() => setShowIntegration(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#F9D5CF] bg-[#FEF2F0] hover:bg-[#FDE4DF] text-[#C24130] text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#F5C6BE] bg-[#FEF6F4] hover:bg-[#FCEBE7] text-[#BE4131] text-xs font-semibold transition cursor-pointer"
           >
             <Instagram className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">IG Bot / Muse</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setShowImport(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1C1B18] hover:bg-[#33312C] text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1C1B18] hover:bg-[#33312C] text-white text-xs font-semibold transition cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             匯入地點
@@ -295,32 +400,42 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
 
       {/* Main Split Workspace */}
       <div className="flex-1 flex min-h-0 overflow-hidden relative">
-        {/* Left Sidebar (Place Pool or Itinerary) */}
+        {/* Left Sidebar */}
         <section
-          className={`w-full lg:w-[460px] xl:w-[500px] shrink-0 border-r border-[#E7E5DE] flex flex-col bg-[#F9F8F4] min-h-0 ${
+          className={`w-full lg:w-[460px] xl:w-[500px] shrink-0 border-r border-[#E5E1D8] flex flex-col bg-[#F9F8F4] min-h-0 ${
             mobileView === "map" ? "hidden lg:flex" : "flex"
           }`}
         >
           {/* Mode Switch Tabs */}
-          <div className="px-4 pt-3 pb-2 bg-white border-b border-[#E7E5DE]">
-            <div className="grid grid-cols-2 p-1 rounded-xl bg-[#F4F2EC]">
+          <div className="px-4 pt-3 pb-2.5 bg-white border-b border-[#E5E1D8]">
+            <div
+              role="tablist"
+              aria-label="切換景點池與 AI 行程表"
+              className="grid grid-cols-2 p-1 rounded-xl bg-[#F4F1EA]"
+            >
               <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "pool"}
                 onClick={() => setMode("pool")}
-                className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                className={`py-2 rounded-lg text-xs font-bold tabular-nums flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   mode === "pool"
-                    ? "bg-white text-[#1C1B18] shadow-2xs"
-                    : "text-[#6B685F]"
+                    ? "bg-white text-[#1C1B18] shadow-[0_1px_4px_rgba(28,27,24,0.08)]"
+                    : "text-[#545049] hover:text-[#1C1B18]"
                 }`}
               >
-                <Compass className="w-3.5 h-3.5 text-[#E05A47]" />
+                <Compass className="w-3.5 h-3.5 text-[#D94F3D]" />
                 景點池 ({places.length})
               </button>
               <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "itinerary"}
                 onClick={() => setMode("itinerary")}
-                className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                className={`py-2 rounded-lg text-xs font-bold tabular-nums flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   mode === "itinerary"
-                    ? "bg-white text-[#1C1B18] shadow-2xs"
-                    : "text-[#6B685F]"
+                    ? "bg-white text-[#1C1B18] shadow-[0_1px_4px_rgba(28,27,24,0.08)]"
+                    : "text-[#545049] hover:text-[#1C1B18]"
                 }`}
               >
                 <Route className="w-3.5 h-3.5 text-[#0F766E]" />
@@ -336,9 +451,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 selectedPlaceId={selectedPlaceId}
                 relocatingPlaceId={relocatingPlaceId}
                 nickname={nickname}
-                onSelectPlace={(id) => {
-                  setSelectedPlaceId(id);
-                }}
+                onSelectPlace={(id) => setSelectedPlaceId(id)}
                 onStartRelocate={(id) => {
                   setRelocatingPlaceId(id);
                   if (id) setMobileView("map");
@@ -346,6 +459,8 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 onUpdatePlace={handleUpdatePlace}
                 onDeletePlace={handleDeletePlace}
                 onAddComment={handleAddComment}
+                onOpenImport={() => setShowImport(true)}
+                onOpenIntegration={() => setShowIntegration(true)}
               />
             ) : (
               <ItineraryPanel
@@ -356,11 +471,13 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 selectedPlaceId={selectedPlaceId}
                 overallTip={overallTip}
                 generating={generating}
+                reordering={reordering}
                 onSelectDay={setActiveDay}
                 onSelectPlace={(id) => setSelectedPlaceId(id)}
                 onGenerate={handleGenerateItinerary}
                 onUpdateTripSettings={handleUpdateTripSettings}
                 onReorder={handleReorder}
+                onSwitchToPool={() => setMode("pool")}
               />
             )}
           </div>
@@ -380,18 +497,20 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
             selectedPlaceId={selectedPlaceId}
             onSelectPlace={(id) => setSelectedPlaceId(id)}
             relocatingPlaceId={relocatingPlaceId}
+            onCancelRelocate={() => setRelocatingPlaceId(null)}
             onPickLocation={handlePickLocation}
             hotel={hotelPin}
           />
         </section>
 
-        {/* Mobile Floating Toggle (List <-> Map) */}
+        {/* Mobile Floating Toggle (Thumb Zone) */}
         <div className="lg:hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[1500]">
           <button
+            type="button"
             onClick={() =>
               setMobileView((v) => (v === "panel" ? "map" : "panel"))
             }
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1C1B18] text-white text-xs font-bold shadow-xl cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#1C1B18] text-white text-xs font-bold shadow-[0_10px_28px_rgba(28,27,24,0.32)] cursor-pointer"
           >
             {mobileView === "panel" ? (
               <>
@@ -408,10 +527,15 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
         </div>
       </div>
 
-      {/* Toast Notification */}
+      {/* Live Status Toast */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-[2500] bg-[#1C1B18] text-white px-4 py-2.5 rounded-xl text-xs font-semibold shadow-xl">
-          {toast}
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-[2500] bg-[#1C1B18] text-white px-4 py-2.5 rounded-xl text-xs font-semibold shadow-[0_12px_30px_rgba(28,27,24,0.28)] flex items-center gap-2"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{toast}</span>
         </div>
       )}
 

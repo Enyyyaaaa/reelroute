@@ -3,16 +3,21 @@
 import { useState } from "react";
 import {
   Clock,
+  Compass,
   Crosshair,
   ExternalLink,
+  Instagram,
+  Lightbulb,
+  MapPin,
   MessageSquare,
   Pencil,
+  Plus,
+  Search,
   Send,
   Star,
   ThumbsUp,
   Trash2,
-  MapPin,
-  Search,
+  X,
 } from "lucide-react";
 import {
   CATEGORY_META,
@@ -22,6 +27,7 @@ import {
   type PlaceCategory,
   type SourceType,
 } from "@/types/travel";
+import { CategoryIcon, SourceIcon } from "@/components/CategoryIcon";
 
 const ALL_DAYS: DayOfWeek[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
@@ -40,9 +46,14 @@ interface PlacePoolPanelProps {
   nickname: string;
   onSelectPlace: (placeId: string) => void;
   onStartRelocate: (placeId: string | null) => void;
-  onUpdatePlace: (placeId: string, patch: Record<string, unknown>) => Promise<void>;
+  onUpdatePlace: (
+    placeId: string,
+    patch: Record<string, unknown>
+  ) => Promise<void>;
   onDeletePlace: (placeId: string) => Promise<void>;
   onAddComment: (placeId: string, content: string) => Promise<void>;
+  onOpenImport: () => void;
+  onOpenIntegration: () => void;
 }
 
 export default function PlacePoolPanel({
@@ -54,6 +65,8 @@ export default function PlacePoolPanel({
   onUpdatePlace,
   onDeletePlace,
   onAddComment,
+  onOpenImport,
+  onOpenIntegration,
 }: PlacePoolPanelProps) {
   const [categoryFilter, setCategoryFilter] = useState<PlaceCategory | "all">(
     "all"
@@ -62,8 +75,8 @@ export default function PlacePoolPanel({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [commentOpenId, setCommentOpenId] = useState<string | null>(null);
   const [commentDraft, setCommentDraft] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  // Inline edit state
   const [editClosedDays, setEditClosedDays] = useState<DayOfWeek[]>([]);
   const [editStayMins, setEditStayMins] = useState(90);
   const [editDefaultHours, setEditDefaultHours] = useState("");
@@ -84,6 +97,7 @@ export default function PlacePoolPanel({
 
   function beginEdit(place: Place) {
     setEditingId(place.id);
+    setConfirmDeleteId(null);
     setEditClosedDays(place.closed_days || []);
     setEditStayMins(place.stay_duration_mins || 90);
     const firstHour = Object.values(place.opening_hours || {}).find(
@@ -93,7 +107,9 @@ export default function PlacePoolPanel({
   }
 
   async function saveEdit(place: Place) {
-    const openingHours: Record<string, string> = { ...(place.opening_hours || {}) };
+    const openingHours: Record<string, string> = {
+      ...(place.opening_hours || {}),
+    };
     if (editDefaultHours.trim()) {
       for (const d of ALL_DAYS) {
         openingHours[d] = editClosedDays.includes(d)
@@ -122,26 +138,38 @@ export default function PlacePoolPanel({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Search & Category Chips */}
-      <div className="p-4 border-b border-[#E7E5DE] space-y-3 bg-white">
+      {/* Search & Category Filters */}
+      <div className="p-4 border-b border-[#E5E1D8] space-y-3 bg-white">
         <div className="relative">
-          <Search className="w-4 h-4 text-[#A8A29E] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#6B665D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜尋店名、區域、特色或推薦旅伴..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E7E5DE] bg-[#FAFAF7] focus:bg-white focus:outline-none focus:border-[#E05A47] text-xs"
+            aria-label="搜尋景點池"
+            className="w-full pl-9 pr-8 py-2 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#D94F3D] text-xs text-[#1C1B18] placeholder:text-[#78736A] transition"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="清除搜尋"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-[#6B665D] hover:text-[#1C1B18] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-1.5">
           <button
+            type="button"
             onClick={() => setCategoryFilter("all")}
-            className={`px-2.5 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+            className={`px-2.5 py-1.5 rounded-full text-xs font-semibold tabular-nums transition cursor-pointer ${
               categoryFilter === "all"
                 ? "bg-[#1C1B18] text-white"
-                : "bg-[#F4F2EC] text-[#57534E] hover:bg-[#E7E5DE]"
+                : "bg-[#F4F1EA] text-[#545049] hover:bg-[#E5E1D8]"
             }`}
           >
             全部 ({places.length})
@@ -154,32 +182,73 @@ export default function PlacePoolPanel({
             return (
               <button
                 key={cat}
+                type="button"
                 onClick={() => setCategoryFilter(cat)}
-                className={`px-2.5 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold tabular-nums transition cursor-pointer ${
                   active
                     ? "text-white"
-                    : "bg-[#F4F2EC] text-[#57534E] hover:bg-[#E7E5DE]"
+                    : "bg-[#F4F1EA] text-[#545049] hover:bg-[#E5E1D8]"
                 }`}
                 style={active ? { backgroundColor: meta.color } : undefined}
               >
-                {meta.emoji} {meta.label} ({count})
+                <CategoryIcon category={cat} className="w-3 h-3" />
+                {meta.label} ({count})
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Place Cards List */}
+      {/* Place Cards */}
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {filtered.length === 0 ? (
-          <div className="text-center py-14 px-4 bg-white rounded-2xl border border-dashed border-[#D6D3CB]">
-            <div className="text-3xl mb-2">✈️</div>
-            <p className="font-semibold text-sm text-[#1C1B18]">
-              {places.length === 0 ? "景點池還是空的！" : "找不到符合條件的地點"}
-            </p>
-            <p className="text-xs text-[#6B685F] mt-1 leading-relaxed">
-              點擊右上角「IG Bot / Muse」綁定後直接分享 IG Reels，或按「快速匯入」貼上連結與截圖。
-            </p>
+          <div className="text-center py-12 px-5 bg-white rounded-2xl border border-dashed border-[#D4CFC3] space-y-4">
+            <div className="w-11 h-11 rounded-2xl bg-[#F4F1EA] text-[#D94F3D] flex items-center justify-center mx-auto">
+              <Compass className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="font-bold text-sm text-[#1C1B18]">
+                {places.length === 0
+                  ? "還沒有收藏任何地點"
+                  : "找不到符合條件的地點"}
+              </p>
+              <p className="text-xs text-[#545049] mt-1 leading-relaxed max-w-[32ch] mx-auto">
+                {places.length === 0
+                  ? "綁定 IG Bot 直接把 Reels 分享過來，或手動貼上連結與截圖開始建立景點池。"
+                  : "試著清除關鍵字或切換回「全部」分類查看。"}
+              </p>
+            </div>
+            {places.length === 0 ? (
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={onOpenIntegration}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#F5C6BE] bg-[#FEF6F4] hover:bg-[#FCEBE7] text-[#BE4131] text-xs font-semibold transition cursor-pointer"
+                >
+                  <Instagram className="w-3.5 h-3.5" />
+                  綁定 IG Bot
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenImport}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1C1B18] hover:bg-[#33312C] text-white text-xs font-semibold transition cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  快速匯入地點
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setCategoryFilter("all");
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-[#F4F1EA] hover:bg-[#E5E1D8] text-xs font-semibold text-[#1C1B18] cursor-pointer"
+              >
+                清除篩選條件
+              </button>
+            )}
           </div>
         ) : (
           filtered.map((place) => {
@@ -187,6 +256,7 @@ export default function PlacePoolPanel({
             const isSelected = selectedPlaceId === place.id;
             const isEditing = editingId === place.id;
             const isRelocating = relocatingPlaceId === place.id;
+            const isConfirmingDelete = confirmDeleteId === place.id;
             const comments = place.comments || [];
             const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
               place.name + (place.address ? " " + place.address : "")
@@ -197,58 +267,63 @@ export default function PlacePoolPanel({
             );
 
             return (
-              <div
+              <article
                 key={place.id}
                 onClick={() => onSelectPlace(place.id)}
                 className={`rounded-2xl bg-white border p-4 transition cursor-pointer ${
                   isSelected
-                    ? "border-[#E05A47] ring-2 ring-[#E05A47]/15 shadow-sm"
-                    : "border-[#E7E5DE] hover:border-[#D6D3CB]"
+                    ? "border-[#D94F3D] shadow-[0_6px_20px_rgba(217,79,61,0.12)]"
+                    : "border-[#E5E1D8] hover:border-[#CFC9BC] hover:shadow-[0_4px_14px_rgba(28,27,24,0.05)]"
                 }`}
               >
                 {/* Header Row */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1 min-w-0">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full"
                         style={{ backgroundColor: meta.bg, color: meta.color }}
                       >
-                        {meta.emoji} {meta.label}
+                        <CategoryIcon category={place.category} className="w-3 h-3" />
+                        {meta.label}
                       </span>
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#F4F2EC] text-[#6B685F]">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#F4F1EA] text-[#545049]">
+                        <SourceIcon source={place.source_type} />
                         {SOURCE_LABELS[place.source_type]}
                       </span>
                       {place.geo_precision === "approximate" && (
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                        <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
                           約略定位
                         </span>
                       )}
                       {place.geo_precision === "unlocated" && (
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">
+                        <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">
                           尚未定位
                         </span>
                       )}
                     </div>
-                    <h3 className="font-bold text-sm text-[#1C1B18] leading-snug">
+                    <h3 className="font-bold text-[15px] text-[#1C1B18] leading-snug">
                       {place.name}
                     </h3>
                   </div>
 
-                  {/* Must-Go & Vote buttons */}
+                  {/* Must-Go & Vote Controls */}
                   <div
-                    className="flex items-center gap-1 shrink-0"
+                    className="flex items-center gap-1.5 shrink-0"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
-                      title="標記為必去"
+                      type="button"
+                      title={place.must_go ? "取消必去標記" : "標記為必去"}
+                      aria-label={place.must_go ? "取消必去標記" : "標記為必去"}
+                      aria-pressed={place.must_go}
                       onClick={() =>
                         onUpdatePlace(place.id, { must_go: !place.must_go })
                       }
-                      className={`p-1.5 rounded-lg border text-xs transition cursor-pointer ${
+                      className={`p-2 rounded-xl border text-xs transition cursor-pointer ${
                         place.must_go
-                          ? "bg-amber-50 border-amber-300 text-amber-600"
-                          : "border-[#E7E5DE] text-[#A8A29E] hover:text-amber-600"
+                          ? "bg-amber-50 border-amber-300 text-amber-700"
+                          : "border-[#E5E1D8] text-[#6B665D] hover:text-amber-700 hover:border-amber-200"
                       }`}
                     >
                       <Star
@@ -257,13 +332,14 @@ export default function PlacePoolPanel({
                       />
                     </button>
                     <button
-                      title="我也要去 (+1)"
+                      type="button"
+                      title="投一票：我也想去"
                       onClick={() =>
                         onUpdatePlace(place.id, { increment_vote: true })
                       }
-                      className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-[#E7E5DE] hover:border-[#0F766E] hover:text-[#0F766E] text-xs font-semibold text-[#57534E] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-[#E5E1D8] hover:border-[#0F766E] hover:text-[#0F766E] text-xs font-semibold tabular-nums text-[#545049] transition cursor-pointer"
                     >
-                      <ThumbsUp className="w-3 h-3" />
+                      <ThumbsUp className="w-3.5 h-3.5" />
                       {place.votes}
                     </button>
                   </div>
@@ -271,31 +347,32 @@ export default function PlacePoolPanel({
 
                 {/* Highlights & Recommend Reason */}
                 {(place.highlights || place.recommend_reason) && (
-                  <div className="mt-2.5 space-y-1 text-xs text-[#44403C] leading-relaxed">
+                  <div className="mt-2.5 space-y-1.5 text-xs text-[#44403C] leading-relaxed">
                     {place.highlights && <p>{place.highlights}</p>}
                     {place.recommend_reason && (
-                      <p className="text-[#0F766E] bg-[#F0FDFA] px-2.5 py-1.5 rounded-lg">
-                        💡 {place.recommend_reason}
-                      </p>
+                      <div className="flex items-start gap-1.5 text-[#0F766E] bg-[#F0FDFA] border border-[#CCFBF1]/80 px-2.5 py-1.5 rounded-xl">
+                        <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>{place.recommend_reason}</span>
+                      </div>
                     )}
                   </div>
                 )}
 
                 {/* Meta Row: Address, Hours, Closed Days */}
-                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#6B685F]">
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#545049]">
                   {place.address && (
                     <span className="inline-flex items-center gap-1 max-w-full truncate">
-                      <MapPin className="w-3 h-3 shrink-0" />
+                      <MapPin className="w-3.5 h-3.5 shrink-0 text-[#6B665D]" />
                       <span className="truncate">{place.address}</span>
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    停留約 {place.stay_duration_mins} 分
+                  <span className="inline-flex items-center gap-1 tabular-nums">
+                    <Clock className="w-3.5 h-3.5 text-[#6B665D]" />
+                    停留 {place.stay_duration_mins} 分
                     {sampleHours ? ` · ${sampleHours}` : ""}
                   </span>
                   {place.closed_days && place.closed_days.length > 0 && (
-                    <span className="font-semibold text-red-600">
+                    <span className="font-semibold text-red-700">
                       公休：
                       {place.closed_days
                         .map((d) => DAY_OF_WEEK_LABELS[d])
@@ -306,60 +383,93 @@ export default function PlacePoolPanel({
 
                 {/* Footer Action Row */}
                 <div
-                  className="mt-3 pt-2.5 border-t border-[#F4F2EC] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#78716C]"
+                  className="mt-3 pt-2.5 border-t border-[#F4F1EA] flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B665D]"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <span>推薦人：{place.added_by}</span>
-                  <div className="flex items-center gap-2">
+                  <span className="font-medium">推薦人：{place.added_by}</span>
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <a
                       href={gmapsUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-0.5 text-[#2563EB] hover:underline font-medium"
+                      className="inline-flex items-center gap-1 text-[#0F766E] hover:underline underline-offset-2 font-semibold"
                     >
                       Google Maps
                       <ExternalLink className="w-3 h-3" />
                     </a>
                     <button
+                      type="button"
                       onClick={() =>
                         onStartRelocate(isRelocating ? null : place.id)
                       }
-                      className={`inline-flex items-center gap-0.5 font-medium cursor-pointer ${
+                      className={`inline-flex items-center gap-1 font-medium cursor-pointer transition ${
                         isRelocating
-                          ? "text-[#E05A47] font-bold"
+                          ? "text-[#D94F3D] font-bold"
                           : "hover:text-[#1C1B18]"
                       }`}
                     >
-                      <Crosshair className="w-3 h-3" />
+                      <Crosshair className="w-3.5 h-3.5" />
                       {isRelocating ? "取消定位" : "微調座標"}
                     </button>
                     <button
+                      type="button"
                       onClick={() =>
                         isEditing ? setEditingId(null) : beginEdit(place)
                       }
-                      className="inline-flex items-center gap-0.5 hover:text-[#1C1B18] font-medium cursor-pointer"
+                      className={`inline-flex items-center gap-1 font-medium cursor-pointer transition ${
+                        isEditing
+                          ? "text-[#0F766E] font-bold"
+                          : "hover:text-[#1C1B18]"
+                      }`}
                     >
-                      <Pencil className="w-3 h-3" />
+                      <Pencil className="w-3.5 h-3.5" />
                       營業/公休
                     </button>
                     <button
+                      type="button"
                       onClick={() =>
                         setCommentOpenId(
                           commentOpenId === place.id ? null : place.id
                         )
                       }
-                      className="inline-flex items-center gap-0.5 hover:text-[#1C1B18] font-medium cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-[#1C1B18] font-medium tabular-nums cursor-pointer transition"
                     >
-                      <MessageSquare className="w-3 h-3" />
+                      <MessageSquare className="w-3.5 h-3.5" />
                       {comments.length}
                     </button>
-                    <button
-                      title="刪除地點"
-                      onClick={() => onDeletePlace(place.id)}
-                      className="text-[#A8A29E] hover:text-red-600 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+
+                    {/* Two-step inline delete confirmation (prevents accidental deletion) */}
+                    {isConfirmingDelete ? (
+                      <span className="inline-flex items-center gap-1.5 pl-1">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setConfirmDeleteId(null);
+                            await onDeletePlace(place.id);
+                          }}
+                          className="px-2 py-0.5 rounded-md bg-red-600 text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          確定刪除
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-1.5 py-0.5 rounded-md text-[#545049] hover:bg-[#F4F1EA] text-[11px] font-medium cursor-pointer"
+                        >
+                          取消
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        title="刪除地點"
+                        aria-label={`刪除 ${place.name}`}
+                        onClick={() => setConfirmDeleteId(place.id)}
+                        className="text-[#6B665D] hover:text-red-600 transition cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -367,11 +477,11 @@ export default function PlacePoolPanel({
                 {isEditing && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="mt-3 p-3 rounded-xl bg-[#FAFAF7] border border-[#E7E5DE] space-y-2.5 text-xs"
+                    className="mt-3 p-3.5 rounded-xl bg-[#FAF9F5] border border-[#E5E1D8] space-y-3 text-xs"
                   >
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block font-semibold text-[#57534E] mb-1">
+                        <label className="block font-semibold text-[#545049] mb-1">
                           一般營業時間
                         </label>
                         <input
@@ -379,11 +489,11 @@ export default function PlacePoolPanel({
                           value={editDefaultHours}
                           onChange={(e) => setEditDefaultHours(e.target.value)}
                           placeholder="例：10:00-19:00"
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#E7E5DE] bg-white text-xs"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#E5E1D8] bg-white text-xs tabular-nums"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#57534E] mb-1">
+                        <label className="block font-semibold text-[#545049] mb-1">
                           建議停留（分鐘）
                         </label>
                         <input
@@ -395,27 +505,28 @@ export default function PlacePoolPanel({
                           onChange={(e) =>
                             setEditStayMins(Number(e.target.value) || 60)
                           }
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#E7E5DE] bg-white text-xs"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#E5E1D8] bg-white text-xs tabular-nums"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-[#57534E] mb-1">
+                      <label className="block font-semibold text-[#545049] mb-1.5">
                         點選公休日（AI 排程會自動避開）
                       </label>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-1.5">
                         {ALL_DAYS.map((day) => {
                           const closed = editClosedDays.includes(day);
                           return (
                             <button
                               key={day}
                               type="button"
+                              aria-pressed={closed}
                               onClick={() => toggleClosedDay(day)}
-                              className={`px-2 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
                                 closed
                                   ? "bg-red-50 border-red-300 text-red-700"
-                                  : "bg-white border-[#E7E5DE] text-[#57534E]"
+                                  : "bg-white border-[#E5E1D8] text-[#545049] hover:border-[#CFC9BC]"
                               }`}
                             >
                               {DAY_OF_WEEK_LABELS[day]}
@@ -429,14 +540,14 @@ export default function PlacePoolPanel({
                       <button
                         type="button"
                         onClick={() => setEditingId(null)}
-                        className="px-3 py-1 rounded-lg text-[#6B685F] hover:bg-[#E7E5DE] cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg text-[#545049] hover:bg-[#E5E1D8] font-medium cursor-pointer"
                       >
                         取消
                       </button>
                       <button
                         type="button"
                         onClick={() => saveEdit(place)}
-                        className="px-3 py-1 rounded-lg bg-[#0F766E] text-white font-semibold cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0C5E58] text-white font-semibold cursor-pointer"
                       >
                         儲存變更
                       </button>
@@ -448,14 +559,16 @@ export default function PlacePoolPanel({
                 {commentOpenId === place.id && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="mt-3 p-3 rounded-xl bg-[#FAFAF7] border border-[#E7E5DE] space-y-2 text-xs"
+                    className="mt-3 p-3.5 rounded-xl bg-[#FAF9F5] border border-[#E5E1D8] space-y-2.5 text-xs"
                   >
                     {comments.length === 0 ? (
-                      <p className="text-[#A8A29E]">尚無留言，來討論看看吧！</p>
+                      <p className="text-[#6B665D]">
+                        尚無留言，寫下訂位提醒或想吃的招牌餐點吧。
+                      </p>
                     ) : (
-                      <div className="space-y-1.5 max-h-32 overflow-y-auto">
+                      <div className="space-y-1.5 max-h-36 overflow-y-auto">
                         {comments.map((c) => (
-                          <div key={c.id} className="text-[#44403C]">
+                          <div key={c.id} className="text-[#44403C] leading-relaxed">
                             <span className="font-semibold text-[#1C1B18]">
                               {c.author_name}：
                             </span>
@@ -479,18 +592,19 @@ export default function PlacePoolPanel({
                         value={commentDraft}
                         onChange={(e) => setCommentDraft(e.target.value)}
                         placeholder="留一句備忘（例如：這家要先訂位！）"
-                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-[#E7E5DE] bg-white text-xs"
+                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-[#E5E1D8] bg-white text-xs text-[#1C1B18] placeholder:text-[#78736A]"
                       />
                       <button
                         type="submit"
-                        className="px-2.5 py-1.5 rounded-lg bg-[#1C1B18] text-white cursor-pointer"
+                        aria-label="送出留言"
+                        className="px-3 py-1.5 rounded-lg bg-[#1C1B18] hover:bg-[#33312C] text-white transition cursor-pointer"
                       >
                         <Send className="w-3.5 h-3.5" />
                       </button>
                     </form>
                   </div>
                 )}
-              </div>
+              </article>
             );
           })
         )}

@@ -3,15 +3,15 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   ArrowRight,
   Compass,
   Instagram,
+  Loader2,
   MapPin,
   Route,
   Sparkles,
   Users,
-  AlertCircle,
-  CheckCircle2,
 } from "lucide-react";
 
 interface RecentTrip {
@@ -43,7 +43,6 @@ export default function HomeClient() {
   const [recentTrips, setRecentTrips] = useState<RecentTrip[]>([]);
   const [health, setHealth] = useState<HealthStatus | null>(null);
 
-  // Create form state
   const dates = defaultDates();
   const [nickname, setNickname] = useState("");
   const [title, setTitle] = useState("");
@@ -55,7 +54,6 @@ export default function HomeClient() {
     "transit" | "walking" | "driving"
   >("transit");
 
-  // Join form state
   const [joinCode, setJoinCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,10 +81,10 @@ export default function HomeClient() {
 
   function rememberTrip(t: RecentTrip, nick: string) {
     localStorage.setItem("reelroute_nickname", nick);
-    const updated = [t, ...recentTrips.filter((x) => x.room_code !== t.room_code)].slice(
-      0,
-      6
-    );
+    const updated = [
+      t,
+      ...recentTrips.filter((x) => x.room_code !== t.room_code),
+    ].slice(0, 6);
     localStorage.setItem("reelroute_recent_trips", JSON.stringify(updated));
   }
 
@@ -116,7 +114,7 @@ export default function HomeClient() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "建立旅程失敗，請確認環境變數設定。");
+        setError(data.error || "建立旅程失敗，請確認伺服器設定。");
         return;
       }
 
@@ -130,7 +128,7 @@ export default function HomeClient() {
       );
       router.push(`/trips/${data.trip.room_code}`);
     } catch {
-      setError("無法連線至伺服器。");
+      setError("無法連線至伺服器，請稍後再試。");
     } finally {
       setLoading(false);
     }
@@ -151,7 +149,7 @@ export default function HomeClient() {
       const checkRes = await fetch(`/api/trips/${encodeURIComponent(code)}`);
       const checkData = await checkRes.json();
       if (!checkRes.ok) {
-        setError(checkData.error || "找不到該房間碼。");
+        setError(checkData.error || "找不到該房間邀請碼，請再確認一次。");
         return;
       }
 
@@ -177,93 +175,130 @@ export default function HomeClient() {
     }
   }
 
+  const missingCoreEnv = health && (!health.supabase || !health.gemini);
+
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Top Navbar */}
-      <header className="border-b border-[#E7E5DE] bg-white/80 backdrop-blur-md sticky top-0 z-20">
-        <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
+    <div className="min-h-screen flex flex-col bg-[#F9F8F4]">
+      {/* Minimal Editorial Header */}
+      <header className="border-b border-[#E5E1D8] bg-[#F9F8F4]/90 backdrop-blur-md sticky top-0 z-20">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#E05A47] text-white flex items-center justify-center shadow-sm">
-              <Compass className="w-5 h-5" />
+            <div className="w-8 h-8 rounded-lg bg-[#D94F3D] text-white flex items-center justify-center shadow-[0_2px_8px_rgba(217,79,61,0.28)]">
+              <Compass className="w-4.5 h-4.5" strokeWidth={2.1} />
             </div>
-            <div>
-              <span className="font-bold text-lg tracking-tight">ReelRoute</span>
-              <span className="ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-[#F3EFE6] text-[#6B685F]">
-                AI 社群旅遊規劃
-              </span>
-            </div>
+            <span className="font-bold text-lg tracking-tight text-[#1C1B18]">
+              ReelRoute
+            </span>
           </div>
 
-          {health && (
-            <div className="hidden sm:flex items-center gap-3 text-xs text-[#6B685F]">
-              <StatusBadge label="Supabase" ok={health.supabase} />
-              <StatusBadge label="Gemini AI" ok={health.gemini} />
-              <StatusBadge label="IG Bot" ok={health.instagram} />
-            </div>
-          )}
+          <div className="flex items-center gap-4 text-xs font-medium text-[#545049]">
+            <span className="hidden sm:inline-flex items-center gap-1.5">
+              <Instagram className="w-3.5 h-3.5 text-[#D94F3D]" />
+              IG Reels 私訊匯入
+            </span>
+            <span className="hidden sm:inline text-[#D4CFC3]">|</span>
+            <span className="hidden sm:inline-flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-[#0F766E]" />
+              免註冊多人房間
+            </span>
+          </div>
         </div>
       </header>
 
-      {/* Main Hero + Room Entry */}
-      <main className="flex-1 max-w-6xl mx-auto w-full px-5 py-10 md:py-16 grid lg:grid-cols-12 gap-10 items-start">
-        {/* Left Pitch */}
-        <div className="lg:col-span-6 space-y-7 pt-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FEF2F0] text-[#C24130] text-xs font-semibold border border-[#F9D5CF]">
-            <Instagram className="w-3.5 h-3.5" />
-            支援 IG Reels 私訊直傳 ＋ Threads ＋ Meta Muse OpenAPI
+      {/* Conditional setup alert only when required services are unconfigured */}
+      {missingCoreEnv && (
+        <div className="bg-amber-50 border-b border-amber-200">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-2.5 flex items-center gap-2 text-xs text-amber-900">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-700" />
+            <span>
+              尚有環境變數未設定（
+              {[
+                !health.supabase && "Supabase",
+                !health.gemini && "Gemini AI",
+              ]
+                .filter(Boolean)
+                .join("、")}
+              ），請確認 .env.local 或 Vercel 設定。
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Main Two-Column Composition */}
+      <main className="flex-1 max-w-6xl mx-auto w-full px-5 sm:px-8 py-10 lg:py-16 grid lg:grid-cols-12 gap-12 lg:gap-14 items-start">
+        {/* Left Editorial Narrative + Itinerary-style 3-Step Workflow */}
+        <div className="lg:col-span-6 space-y-8 lg:pt-3">
+          <div className="space-y-4">
+            <h1 className="text-3xl sm:text-[2.75rem] font-extrabold tracking-[-0.025em] leading-[1.16] text-[#1C1B18] text-balance">
+              滑到的旅遊 Reels，
+              <br />
+              <span className="text-[#D94F3D]">直接變順路行程。</span>
+            </h1>
+
+            <p className="text-[#545049] text-base leading-[1.7] max-w-[54ch]">
+              不用再截圖堆滿相簿、逐家查地址與公休日。把 Instagram Reels
+              直接分享給專屬 IG 小幫手，AI 自動辨識店名與亮點、釘上互動地圖，並與旅伴一起依真實路網距離排好每日動線。
+            </p>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.18] text-[#1C1B18]">
-            滑到的旅遊 Reels，
-            <br />
-            <span className="text-[#E05A47]">一鍵變順路行程。</span>
-          </h1>
+          {/* Authored Vertical Route-Line Steps (mirrors the product's itinerary metaphor) */}
+          <ol className="relative pl-6 space-y-6 border-l border-[#DED9CD] ml-3">
+            <li className="relative">
+              <span className="absolute -left-[35px] top-0.5 w-6 h-6 rounded-full bg-[#D94F3D] text-white flex items-center justify-center shadow-[0_2px_6px_rgba(217,79,61,0.28)]">
+                <Instagram className="w-3.5 h-3.5" strokeWidth={2.2} />
+              </span>
+              <h2 className="font-bold text-sm text-[#1C1B18]">
+                分享 IG Reels、貼文截圖或 Threads 連結
+              </h2>
+              <p className="text-xs text-[#545049] mt-1 leading-relaxed">
+                在 IG 按紙飛機傳給 Bot，多模態 AI 讀懂畫面字幕與旁白語音；也預留 OpenAPI 支援 Meta Muse 批次匯入 IG 珍藏。
+              </p>
+            </li>
 
-          <p className="text-[#57534E] text-base sm:text-lg leading-relaxed max-w-xl">
-            不用再截圖存相簿、一個個查地址跟營業時間。直接把 Instagram Reels
-            傳給專屬 IG 小幫手，AI 自動辨識店名與特色、釘上互動地圖，再依交通距離與公休日幫你排好最順動線。
-          </p>
+            <li className="relative">
+              <span className="absolute -left-[35px] top-0.5 w-6 h-6 rounded-full bg-[#0F766E] text-white flex items-center justify-center shadow-[0_2px_6px_rgba(15,118,110,0.28)]">
+                <MapPin className="w-3.5 h-3.5" strokeWidth={2.2} />
+              </span>
+              <h2 className="font-bold text-sm text-[#1C1B18]">
+                旅伴共享互動地圖與景點池
+              </h2>
+              <p className="text-xs text-[#545049] mt-1 leading-relaxed">
+                透過 6 碼房間邀請碼加入同一趟旅行，依分類在地圖看相對位置，共同標記必去、投票與留言備忘。
+              </p>
+            </li>
 
-          <div className="grid sm:grid-cols-2 gap-3.5 pt-2">
-            <FeatureCard
-              icon={<Instagram className="w-4 h-4 text-[#E05A47]" />}
-              title="IG DM 秒收景點"
-              desc="看 Reels 按紙飛機分享給 Bot，多模態 AI 直接讀字幕＋聽語音整理。"
-            />
-            <FeatureCard
-              icon={<MapPin className="w-4 h-4 text-[#0F766E]" />}
-              title="互動地圖視覺化"
-              desc="景點、咖啡廳、餐廳自動分類著色，相對位置與動線一目了然。"
-            />
-            <FeatureCard
-              icon={<Route className="w-4 h-4 text-[#2563EB]" />}
-              title="防踩雷 AI 動線排程"
-              desc="結合真實路網移動時間、營業時間與公休日，避開繞路與撲空。"
-            />
-            <FeatureCard
-              icon={<Users className="w-4 h-4 text-[#B45309]" />}
-              title="免註冊房間協作"
-              desc="傳送 6 碼邀請碼給旅伴，共同推薦地點、投票必去與留言討論。"
-            />
-          </div>
+            <li className="relative">
+              <span className="absolute -left-[35px] top-0.5 w-6 h-6 rounded-full bg-[#1C1B18] text-white flex items-center justify-center shadow-[0_2px_6px_rgba(28,27,24,0.22)]">
+                <Route className="w-3.5 h-3.5" strokeWidth={2.2} />
+              </span>
+              <h2 className="font-bold text-sm text-[#1C1B18]">
+                混合式 AI 動線排程與公休日防呆
+              </h2>
+              <p className="text-xs text-[#545049] mt-1 leading-relaxed">
+                結合真實路網移動時間、營業時間與公休日自動順路分天，手動微調撞到公休日立即提醒。
+              </p>
+            </li>
+          </ol>
 
+          {/* Recent Trips Quick Resume */}
           {recentTrips.length > 0 && (
-            <div className="pt-3 border-t border-[#E7E5DE]">
-              <p className="text-xs font-semibold text-[#6B685F] uppercase tracking-wider mb-2.5">
-                最近開啟的旅程
+            <div className="pt-6 border-t border-[#E5E1D8]">
+              <p className="text-xs font-semibold text-[#545049] mb-3">
+                繼續規劃最近的旅程
               </p>
               <div className="flex flex-wrap gap-2">
                 {recentTrips.map((rt) => (
                   <button
                     key={rt.room_code}
+                    type="button"
                     onClick={() => router.push(`/trips/${rt.room_code}`)}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#E7E5DE] hover:border-[#E05A47] text-sm font-medium transition cursor-pointer shadow-2xs"
+                    className="group inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#E5E1D8] hover:border-[#D94F3D] text-sm font-medium text-[#1C1B18] transition cursor-pointer shadow-[0_2px_8px_rgba(28,27,24,0.04)]"
                   >
-                    <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-[#F5F3EE] text-[#E05A47] font-bold">
+                    <span className="font-mono tabular-nums text-xs px-1.5 py-0.5 rounded-md bg-[#F4F1EA] text-[#D94F3D] font-bold">
                       {rt.room_code}
                     </span>
-                    <span>{rt.title}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#A8A29E]" />
+                    <span className="max-w-[160px] truncate">{rt.title}</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#6B665D] group-hover:text-[#D94F3D] group-hover:translate-x-0.5 transition" />
                   </button>
                 ))}
               </div>
@@ -271,34 +306,42 @@ export default function HomeClient() {
           )}
         </div>
 
-        {/* Right Card: Create or Join Room */}
+        {/* Right Primary Action Panel: Create or Join Room */}
         <div className="lg:col-span-6">
-          <div className="bg-white rounded-3xl border border-[#E7E5DE] shadow-[0_14px_40px_rgba(28,27,24,0.06)] p-6 sm:p-8">
-            <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#F4F2EC] mb-6">
+          <div className="bg-white rounded-3xl border border-[#E5E1D8] shadow-[0_18px_46px_rgba(28,27,24,0.07)] p-6 sm:p-8">
+            <div
+              role="tablist"
+              aria-label="選擇建立或加入旅程"
+              className="grid grid-cols-2 p-1 rounded-2xl bg-[#F4F1EA] mb-6"
+            >
               <button
                 type="button"
+                role="tab"
+                aria-selected={tab === "create"}
                 onClick={() => {
                   setTab("create");
                   setError(null);
                 }}
                 className={`py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                   tab === "create"
-                    ? "bg-white text-[#1C1B18] shadow-xs"
-                    : "text-[#6B685F] hover:text-[#1C1B18]"
+                    ? "bg-white text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.08)]"
+                    : "text-[#545049] hover:text-[#1C1B18]"
                 }`}
               >
                 建立新旅程
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={tab === "join"}
                 onClick={() => {
                   setTab("join");
                   setError(null);
                 }}
                 className={`py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                   tab === "join"
-                    ? "bg-white text-[#1C1B18] shadow-xs"
-                    : "text-[#6B685F] hover:text-[#1C1B18]"
+                    ? "bg-white text-[#1C1B18] shadow-[0_2px_8px_rgba(28,27,24,0.08)]"
+                    : "text-[#545049] hover:text-[#1C1B18]"
                 }`}
               >
                 輸入邀請碼加入
@@ -306,8 +349,11 @@ export default function HomeClient() {
             </div>
 
             {error && (
-              <div className="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div
+                role="alert"
+                className="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-start gap-2.5"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
                 <span>{error}</span>
               </div>
             )}
@@ -315,102 +361,135 @@ export default function HomeClient() {
             {tab === "create" ? (
               <form onSubmit={handleCreate} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
-                    你的暱稱（顯示在推薦紀錄與留言）
+                  <label
+                    htmlFor="create-nickname"
+                    className="block text-xs font-semibold text-[#545049] mb-1.5"
+                  >
+                    你的暱稱（顯示於推薦紀錄與留言）
                   </label>
                   <input
+                    id="create-nickname"
                     type="text"
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
                     placeholder="例如：小明"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5DE] bg-[#FAFAF7] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E05A47]/30 focus:border-[#E05A47] text-sm"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#D94F3D] text-sm text-[#1C1B18] placeholder:text-[#78736A] transition"
                   />
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
-                      旅程名稱 *
+                    <label
+                      htmlFor="create-title"
+                      className="block text-xs font-semibold text-[#545049] mb-1.5"
+                    >
+                      旅程名稱 <span className="text-[#D94F3D]">*</span>
                     </label>
                     <input
+                      id="create-title"
                       type="text"
                       required
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       placeholder="例如：東京咖啡廳 4 天行"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5DE] bg-[#FAFAF7] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E05A47]/30 focus:border-[#E05A47] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#D94F3D] text-sm text-[#1C1B18] placeholder:text-[#78736A] transition"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
-                      目的地城市 *
+                    <label
+                      htmlFor="create-destination"
+                      className="block text-xs font-semibold text-[#545049] mb-1.5"
+                    >
+                      目的地城市 <span className="text-[#D94F3D]">*</span>
                     </label>
                     <input
+                      id="create-destination"
                       type="text"
                       required
                       value={destination}
                       onChange={(e) => setDestination(e.target.value)}
                       placeholder="例如：東京 / 台南 / 首爾"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5DE] bg-[#FAFAF7] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E05A47]/30 focus:border-[#E05A47] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#D94F3D] text-sm text-[#1C1B18] placeholder:text-[#78736A] transition"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
+                    <label
+                      htmlFor="create-start"
+                      className="block text-xs font-semibold text-[#545049] mb-1.5"
+                    >
                       出發日期
                     </label>
                     <input
+                      id="create-start"
                       type="date"
                       value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5DE] bg-[#FAFAF7] focus:bg-white focus:outline-none focus:border-[#E05A47] text-sm"
+                      onChange={(e) => {
+                        setStartDate(e.target.value);
+                        if (e.target.value > endDate) {
+                          setEndDate(e.target.value);
+                        }
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#D94F3D] text-sm tabular-nums transition"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
+                    <label
+                      htmlFor="create-end"
+                      className="block text-xs font-semibold text-[#545049] mb-1.5"
+                    >
                       回程日期
                     </label>
                     <input
+                      id="create-end"
                       type="date"
                       value={endDate}
                       min={startDate}
                       onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5DE] bg-[#FAFAF7] focus:bg-white focus:outline-none focus:border-[#E05A47] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#D94F3D] text-sm tabular-nums transition"
                     />
                   </div>
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
+                    <label
+                      htmlFor="create-transport"
+                      className="block text-xs font-semibold text-[#545049] mb-1.5"
+                    >
                       主要交通方式
                     </label>
                     <select
+                      id="create-transport"
                       value={transportMode}
                       onChange={(e) =>
                         setTransportMode(
                           e.target.value as "transit" | "walking" | "driving"
                         )
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5DE] bg-[#FAFAF7] focus:bg-white focus:outline-none focus:border-[#E05A47] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#D94F3D] text-sm transition"
                     >
-                      <option value="transit">🚇 大眾運輸＋步行</option>
-                      <option value="driving">🚗 開車自駕 / 騎車</option>
-                      <option value="walking">🚶 純步行散步</option>
+                      <option value="transit">大眾運輸＋步行</option>
+                      <option value="driving">開車自駕 / 騎車</option>
+                      <option value="walking">純步行散步</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
-                      住宿地點（選填，輔助排動線）
+                    <label
+                      htmlFor="create-hotel"
+                      className="block text-xs font-semibold text-[#545049] mb-1.5"
+                    >
+                      住宿區域（選填，輔助起終點動線）
                     </label>
                     <input
+                      id="create-hotel"
                       type="text"
                       value={hotelName}
                       onChange={(e) => setHotelName(e.target.value)}
                       placeholder="例如：新宿車站附近"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5DE] bg-[#FAFAF7] focus:bg-white focus:outline-none focus:border-[#E05A47] text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#D94F3D] text-sm text-[#1C1B18] placeholder:text-[#78736A] transition"
                     />
                   </div>
                 </div>
@@ -418,48 +497,64 @@ export default function HomeClient() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full mt-2 py-3.5 rounded-xl bg-[#E05A47] hover:bg-[#C94B39] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-sm cursor-pointer"
+                  className="w-full mt-2 py-3.5 rounded-xl bg-[#D94F3D] hover:bg-[#BE4131] active:scale-[0.99] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-[0_6px_18px_rgba(217,79,61,0.24)] cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4" />
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" />
+                  )}
                   {loading ? "建立旅程空間中..." : "建立多人旅遊房間"}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleJoin} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
+                  <label
+                    htmlFor="join-nickname"
+                    className="block text-xs font-semibold text-[#545049] mb-1.5"
+                  >
                     你的暱稱
                   </label>
                   <input
+                    id="join-nickname"
                     type="text"
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
                     placeholder="例如：小華"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5DE] bg-[#FAFAF7] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E05A47]/30 focus:border-[#E05A47] text-sm"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#0F766E] text-sm text-[#1C1B18] placeholder:text-[#78736A] transition"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
-                    6 碼房間邀請碼 *
+                  <label
+                    htmlFor="join-code"
+                    className="block text-xs font-semibold text-[#545049] mb-1.5"
+                  >
+                    6 碼房間邀請碼 <span className="text-[#D94F3D]">*</span>
                   </label>
                   <input
+                    id="join-code"
                     type="text"
                     required
                     value={joinCode}
                     onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                    placeholder="例如：TYO482"
+                    placeholder="TYO482"
                     maxLength={10}
-                    className="w-full px-4 py-3 rounded-xl border border-[#E7E5DE] bg-[#FAFAF7] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]/30 focus:border-[#0F766E] font-mono text-lg tracking-[0.2em] uppercase text-center"
+                    className="w-full px-4 py-3.5 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#0F766E] font-mono tabular-nums text-lg font-bold tracking-[0.22em] uppercase text-center text-[#1C1B18] placeholder:text-[#9A948A] transition"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3.5 rounded-xl bg-[#0F766E] hover:bg-[#0D625B] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-sm cursor-pointer"
+                  className="w-full py-3.5 rounded-xl bg-[#0F766E] hover:bg-[#0C5E58] active:scale-[0.99] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-[0_6px_18px_rgba(15,118,110,0.22)] cursor-pointer"
                 >
-                  <ArrowRight className="w-4 h-4" />
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <ArrowRight className="w-4 h-4" />
+                  )}
                   {loading ? "加入房間中..." : "進入共享旅遊空間"}
                 </button>
               </form>
@@ -468,40 +563,5 @@ export default function HomeClient() {
         </div>
       </main>
     </div>
-  );
-}
-
-function FeatureCard({
-  icon,
-  title,
-  desc,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  desc: string;
-}) {
-  return (
-    <div className="p-4 rounded-2xl bg-white border border-[#E7E5DE] shadow-2xs">
-      <div className="flex items-center gap-2 font-semibold text-sm text-[#1C1B18] mb-1">
-        {icon}
-        {title}
-      </div>
-      <p className="text-xs text-[#6B685F] leading-relaxed">{desc}</p>
-    </div>
-  );
-}
-
-function StatusBadge({ label, ok }: { label: string; ok: boolean }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border ${
-        ok
-          ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-          : "bg-amber-50 border-amber-200 text-amber-700"
-      }`}
-    >
-      <CheckCircle2 className="w-3 h-3" />
-      {label}
-    </span>
   );
 }

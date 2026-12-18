@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import L from "leaflet";
+import { LocateFixed, X } from "lucide-react";
 import {
   CATEGORY_META,
   DAY_COLORS,
@@ -9,6 +10,7 @@ import {
   type ItineraryItem,
   type Place,
 } from "@/types/travel";
+import { getCategoryPinSvg } from "@/components/CategoryIcon";
 
 interface TravelMapProps {
   mode: "pool" | "itinerary";
@@ -18,6 +20,7 @@ interface TravelMapProps {
   selectedPlaceId: string | null;
   onSelectPlace: (placeId: string) => void;
   relocatingPlaceId: string | null;
+  onCancelRelocate: () => void;
   onPickLocation: (placeId: string, lat: number, lng: number) => void;
   hotel?: { name: string; lat: number; lng: number } | null;
 }
@@ -38,6 +41,7 @@ export default function TravelMap({
   selectedPlaceId,
   onSelectPlace,
   relocatingPlaceId,
+  onCancelRelocate,
   onPickLocation,
   hotel,
 }: TravelMapProps) {
@@ -45,7 +49,15 @@ export default function TravelMap({
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const markersByPlaceIdRef = useRef<Map<string, L.Marker>>(new Map());
+  const boundsPointsRef = useRef<L.LatLngExpression[]>([]);
   const hasAutoFittedRef = useRef<string>("");
+
+  const fitAllPoints = useCallback(() => {
+    const map = mapRef.current;
+    const pts = boundsPointsRef.current;
+    if (!map || pts.length === 0) return;
+    map.fitBounds(L.latLngBounds(pts), { padding: [52, 52], maxZoom: 15 });
+  }, []);
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -57,12 +69,14 @@ export default function TravelMap({
       zoomControl: true,
     });
 
-    // Free, no-API-key OpenStreetMap standard basemap
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      maxZoom: 19,
-    }).addTo(map);
+    L.tileLayer(
+      "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+      {
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
+        maxZoom: 19,
+      }
+    ).addTo(map);
 
     layerGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
@@ -95,7 +109,7 @@ export default function TravelMap({
     };
   }, [relocatingPlaceId, onPickLocation]);
 
-  // Render markers and route polylines
+  // Render markers & route polylines
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerGroupRef.current;
@@ -106,17 +120,16 @@ export default function TravelMap({
 
     const boundsPoints: L.LatLngExpression[] = [];
 
-    // Optional hotel pin
     if (hotel && Number.isFinite(hotel.lat) && Number.isFinite(hotel.lng)) {
       const hotelIcon = L.divIcon({
         className: "",
-        html: `<div class="reelroute-pin" style="width:32px;height:32px;background:#1C1B18;">🏨</div>`,
-        iconSize: [32, 32],
-        iconAnchor: [16, 16],
+        html: `<div class="reelroute-pin" style="width:34px;height:34px;background:#1C1B18;">${getCategoryPinSvg("hotel")}</div>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
       });
       L.marker([hotel.lat, hotel.lng], { icon: hotelIcon })
         .bindPopup(
-          `<div style="min-width:160px"><strong>🏨 ${escapeHtml(hotel.name)}</strong><div style="font-size:12px;color:#6B685F;margin-top:2px">住宿參考起終點</div></div>`
+          `<div style="min-width:160px"><div style="font-size:11px;font-weight:700;color:#545049;">住宿參考點</div><div style="font-weight:700;font-size:14px;color:#1C1B18;margin-top:2px;">${escapeHtml(hotel.name)}</div></div>`
         )
         .addTo(layer);
       boundsPoints.push([hotel.lat, hotel.lng]);
@@ -128,7 +141,6 @@ export default function TravelMap({
           ? itinerary
           : itinerary.filter((it) => it.day_number === activeDay);
 
-      // Group by day to draw route polylines
       const byDay = new Map<number, ItineraryItem[]>();
       for (const item of filtered) {
         if (!byDay.has(item.day_number)) byDay.set(item.day_number, []);
@@ -165,12 +177,12 @@ export default function TravelMap({
           )}`;
 
           const popupHtml = `
-            <div style="min-width:200px;max-width:250px;">
-              <div style="font-size:11px;font-weight:700;color:${color};">Day ${dayNum} · #${idx + 1} (${escapeHtml(item.start_time)}-${escapeHtml(item.end_time)})</div>
-              <div style="font-weight:700;font-size:14px;margin:2px 0 4px;">${escapeHtml(p.name)}</div>
-              ${p.highlights ? `<div style="font-size:12px;color:#44403C;margin-bottom:4px;">${escapeHtml(p.highlights)}</div>` : ""}
-              ${item.ai_note ? `<div style="font-size:11px;color:#0F766E;background:#F0FDFA;padding:4px 6px;border-radius:6px;margin-bottom:6px;">✨ ${escapeHtml(item.ai_note)}</div>` : ""}
-              <a href="${gmapsUrl}" target="_blank" rel="noreferrer" style="font-size:11px;color:#2563EB;text-decoration:underline;">在 Google Maps 開啟 ↗</a>
+            <div style="min-width:200px;max-width:255px;">
+              <div style="font-size:11px;font-weight:700;color:${color};font-variant-numeric:tabular-nums;">Day ${dayNum} · 第 ${idx + 1} 站（${escapeHtml(item.start_time)}–${escapeHtml(item.end_time)}）</div>
+              <div style="font-weight:700;font-size:14px;color:#1C1B18;margin:3px 0 4px;">${escapeHtml(p.name)}</div>
+              ${p.highlights ? `<div style="font-size:12px;color:#545049;margin-bottom:5px;">${escapeHtml(p.highlights)}</div>` : ""}
+              ${item.ai_note ? `<div style="font-size:11px;color:#0F766E;background:#F0FDFA;border:1px solid #CCFBF1;padding:5px 7px;border-radius:8px;margin-bottom:6px;">${escapeHtml(item.ai_note)}</div>` : ""}
+              <a href="${gmapsUrl}" target="_blank" rel="noreferrer" style="font-size:11px;font-weight:600;color:#0F766E;text-decoration:underline;text-underline-offset:2px;">在 Google Maps 導航 ↗</a>
             </div>
           `;
 
@@ -192,7 +204,6 @@ export default function TravelMap({
         }
       }
     } else {
-      // Pool mode: color pins by category
       for (const p of places) {
         if (p.lat === null || p.lng === null) continue;
         boundsPoints.push([p.lat, p.lng]);
@@ -203,9 +214,9 @@ export default function TravelMap({
           className: "",
           html: `<div class="reelroute-pin ${
             isSelected ? "reelroute-pin-selected" : ""
-          }" style="width:32px;height:32px;background:${meta.color};font-size:14px;">${meta.emoji}</div>`,
-          iconSize: [32, 32],
-          iconAnchor: [16, 16],
+          }" style="width:34px;height:34px;background:${meta.color};">${getCategoryPinSvg(p.category)}</div>`,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
         });
 
         const closedStr =
@@ -217,16 +228,16 @@ export default function TravelMap({
         )}`;
 
         const popupHtml = `
-          <div style="min-width:200px;max-width:250px;">
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
-              <span style="font-size:11px;font-weight:700;padding:2px 6px;border-radius:99px;background:${meta.bg};color:${meta.color};">${meta.label}</span>
-              ${p.must_go ? `<span style="font-size:11px;font-weight:700;color:#B45309;">★ 必去</span>` : ""}
+          <div style="min-width:205px;max-width:260px;">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+              <span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;background:${meta.bg};color:${meta.color};">${meta.label}</span>
+              ${p.must_go ? `<span style="font-size:11px;font-weight:700;color:#B45309;">必去</span>` : ""}
             </div>
-            <div style="font-weight:700;font-size:14px;margin-bottom:4px;">${escapeHtml(p.name)}</div>
-            ${p.highlights ? `<div style="font-size:12px;color:#44403C;margin-bottom:4px;">${escapeHtml(p.highlights)}</div>` : ""}
-            ${closedStr ? `<div style="font-size:11px;color:#B91C1C;margin-bottom:4px;">${escapeHtml(closedStr)}</div>` : ""}
-            <div style="font-size:11px;color:#78716C;margin-bottom:6px;">推薦人：${escapeHtml(p.added_by)} · 👍 ${p.votes}</div>
-            <a href="${gmapsUrl}" target="_blank" rel="noreferrer" style="font-size:11px;color:#2563EB;text-decoration:underline;">在 Google Maps 核對 ↗</a>
+            <div style="font-weight:700;font-size:14px;color:#1C1B18;margin-bottom:4px;">${escapeHtml(p.name)}</div>
+            ${p.highlights ? `<div style="font-size:12px;color:#545049;margin-bottom:5px;">${escapeHtml(p.highlights)}</div>` : ""}
+            ${closedStr ? `<div style="font-size:11px;font-weight:600;color:#B91C1C;margin-bottom:4px;">${escapeHtml(closedStr)}</div>` : ""}
+            <div style="font-size:11px;color:#6B665D;margin-bottom:6px;">推薦人：${escapeHtml(p.added_by)} · ${p.votes} 票</div>
+            <a href="${gmapsUrl}" target="_blank" rel="noreferrer" style="font-size:11px;font-weight:600;color:#0F766E;text-decoration:underline;text-underline-offset:2px;">在 Google Maps 核對 ↗</a>
           </div>
         `;
 
@@ -239,11 +250,15 @@ export default function TravelMap({
       }
     }
 
+    boundsPointsRef.current = boundsPoints;
+
     const fitKey = `${mode}-${activeDay}-${boundsPoints.length}`;
     if (boundsPoints.length > 0 && hasAutoFittedRef.current !== fitKey) {
       hasAutoFittedRef.current = fitKey;
-      const bounds = L.latLngBounds(boundsPoints);
-      map.fitBounds(bounds, { padding: [46, 46], maxZoom: 15 });
+      map.fitBounds(L.latLngBounds(boundsPoints), {
+        padding: [52, 52],
+        maxZoom: 15,
+      });
     }
   }, [mode, places, itinerary, activeDay, selectedPlaceId, hotel, onSelectPlace]);
 
@@ -254,7 +269,7 @@ export default function TravelMap({
     const marker = markersByPlaceIdRef.current.get(selectedPlaceId);
     if (marker) {
       map.flyTo(marker.getLatLng(), Math.max(map.getZoom(), 14), {
-        duration: 0.45,
+        duration: 0.4,
       });
       marker.openPopup();
     }
@@ -263,10 +278,31 @@ export default function TravelMap({
   return (
     <div className="relative w-full h-full">
       <div ref={containerRef} className="w-full h-full" />
+
+      {/* Quick Fit-All Button */}
+      <button
+        type="button"
+        onClick={fitAllPoints}
+        title="顯示全部地點範圍"
+        className="absolute top-3 right-3 z-[1000] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 hover:bg-white border border-[#E5E1D8] text-xs font-semibold text-[#1C1B18] shadow-[0_4px_14px_rgba(28,27,24,0.12)] transition cursor-pointer"
+      >
+        <LocateFixed className="w-3.5 h-3.5 text-[#0F766E]" />
+        總覽全部
+      </button>
+
+      {/* Relocation Banner with explicit Cancel exit */}
       {relocatingPlaceId && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] bg-[#1C1B18] text-white px-4 py-2 rounded-full text-xs font-semibold shadow-lg flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#E05A47] animate-pulse" />
-          請在地圖上點擊正確位置來更新座標
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] bg-[#1C1B18] text-white pl-4 pr-2 py-2 rounded-full text-xs font-semibold shadow-xl flex items-center gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-[#D94F3D] animate-pulse" />
+          <span>請在地圖上點擊正確位置來更新座標</span>
+          <button
+            type="button"
+            onClick={onCancelRelocate}
+            aria-label="取消微調座標"
+            className="p-1 rounded-full hover:bg-white/15 transition cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
     </div>

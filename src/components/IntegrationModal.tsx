@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy, Instagram, Sparkles, X } from "lucide-react";
 
 interface IntegrationModalProps {
@@ -19,8 +19,18 @@ export default function IntegrationModal({
   const [tab, setTab] = useState<"ig" | "muse">("ig");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://your-app.vercel.app";
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "https://your-app.vercel.app";
   const bindCommand = `綁定 ${roomCode} ${nickname || "旅伴"}`;
   const openApiUrl = `${origin}/api/openapi.json`;
   const musePrompt = `請幫我建立一個自訂連接器，OpenAPI 規格網址是：${openApiUrl}\n\n連上之後，請把我最近在 Instagram 珍藏與「${tripTitle}」相關的旅遊 Reels 與貼文整理成結構化地點清單，並呼叫 batchImportPlaces 匯入房間碼 ${roomCode}（added_by 填「${nickname || "旅伴"} via Muse」）。`;
@@ -36,58 +46,79 @@ export default function IntegrationModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[2000] bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white w-full max-w-xl rounded-3xl border border-[#E7E5DE] shadow-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E7E5DE] flex items-center justify-between">
-          <div className="font-bold text-base flex items-center gap-2">
-            <Instagram className="w-4 h-4 text-[#E05A47]" />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="integration-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[2000] bg-[#1C1B18]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+    >
+      <div className="animate-dialog-enter bg-white w-full max-w-xl rounded-3xl border border-[#E5E1D8] shadow-[0_24px_60px_rgba(28,27,24,0.22)] overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#E5E1D8] flex items-center justify-between">
+          <h2
+            id="integration-modal-title"
+            className="font-bold text-base text-[#1C1B18] flex items-center gap-2"
+          >
+            <Instagram className="w-4 h-4 text-[#D94F3D]" />
             連結 IG Chatbot 與 Meta Muse
-          </div>
+          </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-[#F5F3EE] text-[#6B685F] cursor-pointer"
+            aria-label="關閉視窗"
+            className="p-1.5 rounded-lg hover:bg-[#F4F1EA] text-[#545049] transition cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-6 space-y-5">
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#F4F2EC]">
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#F4F1EA]">
             <button
+              type="button"
               onClick={() => setTab("ig")}
-              className={`py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                tab === "ig" ? "bg-white text-[#1C1B18] shadow-2xs" : "text-[#6B685F]"
+              className={`py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                tab === "ig"
+                  ? "bg-white text-[#1C1B18] shadow-[0_1px_4px_rgba(28,27,24,0.08)]"
+                  : "text-[#545049] hover:text-[#1C1B18]"
               }`}
             >
-              📱 IG DM Chatbot（滑 Reels 秒存）
+              <Instagram className="w-3.5 h-3.5 text-[#D94F3D]" />
+              IG DM Chatbot
             </button>
             <button
+              type="button"
               onClick={() => setTab("muse")}
-              className={`py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              className={`py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 tab === "muse"
-                  ? "bg-white text-[#1C1B18] shadow-2xs"
-                  : "text-[#6B685F]"
+                  ? "bg-white text-[#1C1B18] shadow-[0_1px_4px_rgba(28,27,24,0.08)]"
+                  : "text-[#545049] hover:text-[#1C1B18]"
               }`}
             >
-              ✨ Meta Muse（批次匯入 IG 珍藏）
+              <Sparkles className="w-3.5 h-3.5 text-[#0F766E]" />
+              Meta Muse 批次匯入
             </button>
           </div>
 
           {tab === "ig" ? (
             <div className="space-y-4">
-              <p className="text-sm text-[#57534E] leading-relaxed">
-                把以下一行綁定指令私訊給你的 <strong>IG 旅遊小幫手帳號</strong>
-                ，之後滑到任何 IG Reels 只要按紙飛機分享給它，AI
-                就會自動整理並釘到【{tripTitle}】的地圖上！
+              <p className="text-sm text-[#545049] leading-relaxed">
+                把這一行綁定指令私訊給你的{" "}
+                <strong className="text-[#1C1B18]">IG 旅遊小幫手帳號</strong>
+                ，之後滑到任何 IG Reels 按紙飛機分享給它，AI 就會自動整理並釘上「
+                {tripTitle}」的地圖。
               </p>
 
-              <div className="p-4 rounded-2xl bg-[#FAFAF7] border border-[#E7E5DE] flex items-center justify-between gap-3">
-                <code className="font-mono text-sm font-bold text-[#E05A47]">
+              <div className="p-4 rounded-2xl bg-[#FAF9F5] border border-[#E5E1D8] flex items-center justify-between gap-3">
+                <code className="font-mono tabular-nums text-sm font-bold text-[#D94F3D]">
                   {bindCommand}
                 </code>
                 <button
+                  type="button"
                   onClick={() => copy(bindCommand, "bind")}
-                  className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C1B18] text-white text-xs font-semibold cursor-pointer"
+                  className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1C1B18] hover:bg-[#33312C] text-white text-xs font-semibold transition cursor-pointer"
                 >
                   {copiedKey === "bind" ? (
                     <>
@@ -101,39 +132,53 @@ export default function IntegrationModal({
                 </button>
               </div>
 
-              <div className="rounded-2xl bg-[#F4F2EC]/70 p-4 text-xs text-[#57534E] space-y-2">
-                <div className="font-semibold text-[#1C1B18]">支援的 IG 私訊操作：</div>
-                <ul className="list-disc pl-4 space-y-1">
-                  <li>直接按 IG Reels 紙飛機「分享」傳給 Bot（AI 看字幕＋聽語音解析）</li>
-                  <li>傳送貼文截圖或 Threads 貼文連結（可順便附註備忘）</li>
+              <div className="rounded-2xl bg-[#F4F1EA]/80 p-4 text-xs text-[#545049] space-y-2">
+                <div className="font-semibold text-[#1C1B18]">
+                  支援的私訊互動方式
+                </div>
+                <ul className="list-disc pl-4 space-y-1.5 leading-relaxed">
                   <li>
-                    多趟旅程切換：傳送 <code className="font-mono">切換 房間碼</code>
+                    滑到 IG Reels 直接按紙飛機分享給 Bot（AI 分析畫面字幕與旁白）
                   </li>
                   <li>
-                    查看目前綁定：傳送 <code className="font-mono">狀態</code>
+                    Threads 貼文請按「複製連結」貼給 Bot，或直接傳貼文截圖
+                  </li>
+                  <li>
+                    多趟旅程切換：私訊傳送{" "}
+                    <code className="font-mono font-semibold text-[#1C1B18]">
+                      切換 房間碼
+                    </code>
+                  </li>
+                  <li>
+                    查詢目前綁定狀態：私訊傳送{" "}
+                    <code className="font-mono font-semibold text-[#1C1B18]">
+                      狀態
+                    </code>
                   </li>
                 </ul>
               </div>
             </div>
           ) : (
             <div className="space-y-4">
-              <p className="text-sm text-[#57534E] leading-relaxed">
-                本平台已內建標準 <strong>OpenAPI 3.1 規格</strong>。你可以直接在{" "}
-                <strong>Meta Muse</strong> 對話中建立自訂連接器（Custom
-                Connector），一次把 IG「珍藏」裡累積的旅遊 Reels 批次匯入這趟旅程！
+              <p className="text-sm text-[#545049] leading-relaxed">
+                本平台提供標準{" "}
+                <strong className="text-[#1C1B18]">OpenAPI 3.1 規格</strong>
+                。在 Meta Muse 對話中建立自訂連接器，即可一次把 IG
+                「珍藏」裡累積的旅遊 Reels 批次匯入這趟旅程。
               </p>
 
               <div>
-                <div className="text-xs font-semibold text-[#57534E] mb-1.5">
-                  OpenAPI 規格網址（部署到 Vercel 後為公開 HTTPS）
+                <div className="text-xs font-semibold text-[#545049] mb-1.5">
+                  OpenAPI 規格網址
                 </div>
-                <div className="p-3 rounded-xl bg-[#FAFAF7] border border-[#E7E5DE] flex items-center justify-between gap-2">
+                <div className="p-3 rounded-xl bg-[#FAF9F5] border border-[#E5E1D8] flex items-center justify-between gap-2">
                   <code className="font-mono text-xs text-[#0F766E] truncate">
                     {openApiUrl}
                   </code>
                   <button
+                    type="button"
                     onClick={() => copy(openApiUrl, "openapi")}
-                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F766E] text-white text-xs font-semibold cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0C5E58] text-white text-xs font-semibold transition cursor-pointer"
                   >
                     {copiedKey === "openapi" ? (
                       <>
@@ -150,18 +195,19 @@ export default function IntegrationModal({
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-semibold text-[#57534E] flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5 text-[#E05A47]" />
+                  <span className="text-xs font-semibold text-[#545049] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#D94F3D]" />
                     直接貼給 Meta Muse 的指令範本
                   </span>
                   <button
+                    type="button"
                     onClick={() => copy(musePrompt, "musePrompt")}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#E05A47] hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#D94F3D] hover:underline underline-offset-2 cursor-pointer"
                   >
-                    {copiedKey === "musePrompt" ? "已複製！" : "複製範本"}
+                    {copiedKey === "musePrompt" ? "已複製" : "複製範本"}
                   </button>
                 </div>
-                <pre className="p-3.5 rounded-xl bg-[#FAFAF7] border border-[#E7E5DE] text-xs text-[#44403C] whitespace-pre-wrap leading-relaxed font-sans">
+                <pre className="p-3.5 rounded-xl bg-[#FAF9F5] border border-[#E5E1D8] text-xs text-[#44403C] whitespace-pre-wrap leading-relaxed font-sans">
                   {musePrompt}
                 </pre>
               </div>
