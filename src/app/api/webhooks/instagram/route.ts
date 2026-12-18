@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { extractPlacesWithGemini } from "@/lib/gemini";
 import { ingestPlacesForTrip } from "@/lib/place-ingest";
 import { extractFirstUrl, fetchUrlContext } from "@/lib/url-fetch";
+import { parsePlaceSummary } from "@/lib/place-summary";
 import {
   downloadInstagramMedia,
   extractTemplateAttachmentData,
@@ -332,9 +333,16 @@ async function handleInstagramEvent(
   ];
 
   for (const p of added) {
-    lines.push(
-      `📍 ${p.name}${p.highlights ? `\n   特色：${p.highlights}` : ""}`
-    );
+    const summary = parsePlaceSummary(p.highlights, p.recommend_reason);
+    const tagLine =
+      summary.tags.length > 0
+        ? `\n   [${summary.tags.map((t) => t.label).join(" · ")}]`
+        : "";
+    const bulletLines =
+      summary.bullets.length > 0
+        ? `\n   • ${summary.bullets.join("\n   • ")}`
+        : "";
+    lines.push(`📍 ${p.name}${tagLine}${bulletLines}`);
   }
   for (const p of merged) {
     lines.push(`🔥 ${p.name}（旅伴已推過，票數 +1 → ${p.votes} 票！）`);

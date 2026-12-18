@@ -15,6 +15,7 @@ import {
   parseBotCommand,
 } from "../src/lib/instagram.ts";
 import { decodeHtmlEntities } from "../src/lib/url-fetch.ts";
+import { parsePlaceSummary } from "../src/lib/place-summary.ts";
 
 test("parseTimeToMinutes & formatMinutesToTime roundtrip", () => {
   assert.equal(parseTimeToMinutes("09:30"), 570);
@@ -140,4 +141,34 @@ test("extractTemplateAttachmentData reads Threads generic template cards", () =>
   assert.deepEqual(res.texts, ["東京澀谷必吃布丁咖啡廳", "@traveler on Threads"]);
   assert.deepEqual(res.urls, ["https://www.threads.net/@traveler/post/ABC123"]);
   assert.deepEqual(res.imageUrls, ["https://cdn.example.com/pudding.jpg"]);
+});
+
+test("parsePlaceSummary extracts deduplicated special tags and concise bullets from legacy prose", () => {
+  const res = parsePlaceSummary(
+    "冬季限定的燒麻糬一顆僅20元，圓滾滾的麻糬在鍋中滾動，起鍋後裹上滿滿的香濃花生粉與芝麻粉，口感Q彈綿密。",
+    "伯伯每天限量製作且一次煮一大鍋，賣完為止，建議提早去排隊領號碼牌，是冬季造訪台南絕對不能錯過的溫暖古早味小吃。"
+  );
+  const labels = res.tags.map((t) => t.label);
+  assert.ok(labels.includes("冬季限定"));
+  assert.ok(labels.includes("每日限量"));
+  assert.ok(labels.includes("賣完為止"));
+  assert.ok(labels.includes("需領號碼牌"));
+  assert.ok(res.bullets.length >= 2 && res.bullets.length <= 3);
+  // Ensure filler phrase was dropped
+  assert.ok(!res.bullets.some((b) => b.includes("絕對不能錯過")));
+});
+
+test("parsePlaceSummary handles structured pipe tags and newline bullets cleanly", () => {
+  const res = parsePlaceSummary(
+    "• 燒麻糬 $20/顆，Q彈綿密\n• 裹滿香濃花生粉與芝麻粉",
+    "冬季限定|每日限量|需領號碼牌"
+  );
+  assert.deepEqual(
+    res.tags.map((t) => t.label),
+    ["冬季限定", "每日限量", "需領號碼牌"]
+  );
+  assert.deepEqual(res.bullets, [
+    "燒麻糬 $20/顆，Q彈綿密",
+    "裹滿香濃花生粉與芝麻粉",
+  ]);
 });

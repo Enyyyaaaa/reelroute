@@ -11,6 +11,7 @@ import {
   type Place,
 } from "@/types/travel";
 import { getCategoryPinSvg } from "@/components/CategoryIcon";
+import { parsePlaceSummary } from "@/lib/place-summary";
 
 interface TravelMapProps {
   mode: "pool" | "itinerary";
@@ -225,6 +226,23 @@ export default function TravelMap({
           p.name + (p.address ? " " + p.address : "")
         )}`;
 
+        const summary = parsePlaceSummary(p.highlights, p.recommend_reason);
+        const tagBadgesHtml =
+          summary.tags.length > 0
+            ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px;">${summary.tags
+                .map(
+                  (t) =>
+                    `<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;background:#FFF0E8;color:#C83E20;border:1px solid #F9C9B6;">${escapeHtml(t.label)}</span>`
+                )
+                .join("")}</div>`
+            : "";
+        const bulletsHtml =
+          summary.bullets.length > 0
+            ? `<ul style="margin:0 0 6px 0;padding-left:14px;font-size:12px;color:#4E4B44;">${summary.bullets
+                .map((b) => `<li>${escapeHtml(b)}</li>`)
+                .join("")}</ul>`
+            : "";
+
         const popupHtml = `
           <div style="min-width:205px;max-width:260px;">
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
@@ -232,9 +250,10 @@ export default function TravelMap({
               ${p.must_go ? `<span style="font-size:11px;font-weight:700;color:#B45309;">必去</span>` : ""}
             </div>
             <div style="font-weight:700;font-size:14px;color:#1C1B18;margin-bottom:4px;">${escapeHtml(p.name)}</div>
-            ${p.highlights ? `<div style="font-size:12px;color:#545049;margin-bottom:5px;">${escapeHtml(p.highlights)}</div>` : ""}
+            ${tagBadgesHtml}
+            ${bulletsHtml}
             ${closedStr ? `<div style="font-size:11px;font-weight:600;color:#B91C1C;margin-bottom:4px;">${escapeHtml(closedStr)}</div>` : ""}
-            <div style="font-size:11px;color:#6B665D;margin-bottom:6px;">推薦人：${escapeHtml(p.added_by)} · ${p.votes} 票</div>
+            <div style="font-size:11px;color:#6B665D;margin-bottom:6px;">${escapeHtml(p.added_by)} 推 · ${p.votes} 票</div>
             <a href="${gmapsUrl}" target="_blank" rel="noreferrer" style="font-size:11px;font-weight:600;color:#00853E;text-decoration:underline;text-underline-offset:2px;">在 Google Maps 核對 ↗</a>
           </div>
         `;

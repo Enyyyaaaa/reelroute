@@ -5,16 +5,18 @@ import {
   Clock,
   Crosshair,
   ExternalLink,
+  Flame,
   Instagram,
-  Lightbulb,
   MapPin,
   MessageSquare,
   Pencil,
   Plus,
   Search,
   Send,
+  Sparkles,
   Star,
   ThumbsUp,
+  Ticket,
   Trash2,
   X,
 } from "lucide-react";
@@ -28,6 +30,49 @@ import {
 } from "@/types/travel";
 import { CategoryIcon, SourceIcon } from "@/components/CategoryIcon";
 import { PuppyReelIllustration } from "@/components/CuteDogIcons";
+import {
+  parsePlaceSummary,
+  type SpecialTagTone,
+} from "@/lib/place-summary";
+
+const TAG_TONE_STYLES: Record<
+  SpecialTagTone,
+  { bg: string; border: string; text: string }
+> = {
+  seasonal: {
+    bg: "bg-[#FDF0F6]",
+    border: "border-[#F4C4D8]",
+    text: "text-[#9E2659]",
+  },
+  limited: {
+    bg: "bg-[#FFF0E8]",
+    border: "border-[#F9C9B6]",
+    text: "text-[#C83E20]",
+  },
+  queue: {
+    bg: "bg-[#FFF2D6]",
+    border: "border-[#F5D38E]",
+    text: "text-[#935100]",
+  },
+  time: {
+    bg: "bg-[#E6F6EC]",
+    border: "border-[#B7E4C9]",
+    text: "text-[#006E33]",
+  },
+};
+
+function SpecialTagIcon({ tone }: { tone: SpecialTagTone }) {
+  switch (tone) {
+    case "seasonal":
+      return <Sparkles className="w-3 h-3 shrink-0" />;
+    case "limited":
+      return <Flame className="w-3 h-3 shrink-0" />;
+    case "queue":
+      return <Ticket className="w-3 h-3 shrink-0" />;
+    default:
+      return <Clock className="w-3 h-3 shrink-0" />;
+  }
+}
 
 const ALL_DAYS: DayOfWeek[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
@@ -341,18 +386,47 @@ export default function PlacePoolPanel({
                   </div>
                 </div>
 
-                {/* Highlights & Recommend Reason */}
-                {(place.highlights || place.recommend_reason) && (
-                  <div className="mt-2.5 space-y-1.5 text-xs text-[#44403C] leading-relaxed">
-                    {place.highlights && <p>{place.highlights}</p>}
-                    {place.recommend_reason && (
-                      <div className="flex items-start gap-1.5 text-[#006E33] bg-[#E6F6EC] border border-[#B7E4C9]/80 px-2.5 py-1.5 rounded-xl">
-                        <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                        <span>{place.recommend_reason}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
+                {/* Deduplicated Special Highlight Badges (Seasonal / Limited / Queue / Time) + Concise Bullet List */}
+                {(() => {
+                  const { tags, bullets } = parsePlaceSummary(
+                    place.highlights,
+                    place.recommend_reason
+                  );
+                  if (tags.length === 0 && bullets.length === 0) return null;
+                  return (
+                    <div className="mt-2.5 space-y-2">
+                      {tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {tags.map((tag) => {
+                            const s = TAG_TONE_STYLES[tag.tone];
+                            return (
+                              <span
+                                key={tag.label}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-bold ${s.bg} ${s.border} ${s.text}`}
+                              >
+                                <SpecialTagIcon tone={tag.tone} />
+                                {tag.label}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {bullets.length > 0 && (
+                        <ul className="space-y-1 text-xs text-[#44403C] leading-snug">
+                          {bullets.map((b, bi) => (
+                            <li key={bi} className="flex items-start gap-1.5">
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-[#00853E] shrink-0 mt-1.5"
+                                aria-hidden="true"
+                              />
+                              <span>{b}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Compact Key Meta Row: Stay Time, Hours, Closed Days */}
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
