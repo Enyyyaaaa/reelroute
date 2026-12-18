@@ -160,14 +160,14 @@ export default function ItineraryPanel({
             onClick={() => setShowPrefs((v) => !v)}
             className="text-xs font-semibold text-[#545049] hover:text-[#1C1B18] inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Calendar className="w-3.5 h-3.5 text-[#0F766E]" />
+            <Calendar className="w-3.5 h-3.5 text-[#00853E]" />
             <span className="tabular-nums">
               {trip.daily_start_time}–{trip.daily_end_time} · {dayCount} 天
             </span>
             {showPrefs ? (
-              <ChevronUp className="w-3.5 h-3.5 text-[#0F766E]" />
+              <ChevronUp className="w-3.5 h-3.5 text-[#00853E]" />
             ) : (
-              <ChevronDown className="w-3.5 h-3.5 text-[#0F766E]" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#00853E]" />
             )}
           </button>
 
@@ -175,7 +175,7 @@ export default function ItineraryPanel({
             type="button"
             disabled={generating || places.length === 0}
             onClick={() => onGenerate(extraPrefs)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D94F3D] hover:bg-[#BE4131] disabled:opacity-50 text-white text-xs font-semibold shadow-[0_4px_12px_rgba(217,79,61,0.22)] cursor-pointer transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00853E] hover:bg-[#006E33] disabled:opacity-50 text-white text-xs font-semibold shadow-[0_4px_12px_rgba(0,133,62,0.24)] cursor-pointer transition"
           >
             {generating ? (
               <>
@@ -307,14 +307,14 @@ export default function ItineraryPanel({
       {/* Timeline Content */}
       <div className="flex-1 overflow-y-auto p-4 space-y-5">
         {reordering && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#F4F1EA] text-[#545049] text-xs font-medium">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0F766E]" />
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#F3EFE8] text-[#4E4B44] text-xs font-medium">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00853E]" />
             正在重新計算移動時間與營業時間檢查...
           </div>
         )}
 
         {overallTip && (
-          <div className="p-3.5 rounded-2xl bg-[#F0FDFA] border border-[#CCFBF1] text-[#0F766E] text-xs leading-relaxed flex items-start gap-2">
+          <div className="p-3.5 rounded-2xl bg-[#E6F6EC] border border-[#B7E4C9] text-[#006E33] text-xs leading-relaxed flex items-start gap-2">
             <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
               <strong>AI 動線總覽：</strong>
@@ -325,14 +325,14 @@ export default function ItineraryPanel({
 
         {itinerary.length === 0 ? (
           <div className="text-center py-12 px-5 bg-white rounded-2xl border border-dashed border-[#D4CFC3] space-y-4">
-            <div className="w-11 h-11 rounded-2xl bg-[#F0FDFA] text-[#0F766E] flex items-center justify-center mx-auto">
+            <div className="w-11 h-11 rounded-2xl bg-[#E6F6EC] text-[#00853E] flex items-center justify-center mx-auto">
               <Route className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-bold text-sm text-[#1C1B18]">
+              <p className="font-bold text-sm text-[#181816]">
                 尚未產生旅遊行程
               </p>
-              <p className="text-xs text-[#545049] mt-1 leading-relaxed max-w-[34ch] mx-auto">
+              <p className="text-xs text-[#4E4B44] mt-1 leading-relaxed max-w-[34ch] mx-auto">
                 {places.length === 0
                   ? "景點池還沒有地點，先匯入幾個想去的景點、餐廳或咖啡廳再開始排程。"
                   : `景點池已有 ${places.length} 個地點，點擊下方按鈕即可依真實交通時間與公休日自動順路排程。`}
@@ -342,7 +342,7 @@ export default function ItineraryPanel({
               <button
                 type="button"
                 onClick={onSwitchToPool}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1C1B18] text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#181816] text-white text-xs font-semibold cursor-pointer"
               >
                 前往景點池匯入地點
               </button>
@@ -351,7 +351,7 @@ export default function ItineraryPanel({
                 type="button"
                 disabled={generating}
                 onClick={() => onGenerate(extraPrefs)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#D94F3D] hover:bg-[#BE4131] text-white text-xs font-semibold shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#00853E] hover:bg-[#006E33] text-white text-xs font-semibold shadow-sm cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 一鍵產生 {dayCount} 天順路行程
@@ -426,7 +426,7 @@ export default function ItineraryPanel({
                           {item.travel_mins_from_prev > 0 && (
                             <div className="flex items-center gap-1.5 pl-4 py-1 text-[11px] text-[#545049] tabular-nums">
                               <div className="w-px h-4 bg-[#D4CFC3] mr-1" />
-                              <TransportIcon className="w-3.5 h-3.5 text-[#0F766E]" />
+                              <TransportIcon className="w-3.5 h-3.5 text-[#00853E]" />
                               <span>
                                 移動約 {item.travel_mins_from_prev} 分鐘
                                 {item.travel_km_from_prev > 0
@@ -440,8 +440,8 @@ export default function ItineraryPanel({
                             onClick={() => onSelectPlace(p.id)}
                             className={`p-3.5 rounded-2xl bg-white border transition cursor-pointer ${
                               isSelected
-                                ? "border-[#D94F3D] shadow-[0_6px_20px_rgba(217,79,61,0.12)]"
-                                : "border-[#E5E1D8] hover:border-[#CFC9BC]"
+                                ? "border-[#00853E] shadow-[0_6px_20px_rgba(0,133,62,0.12)]"
+                                : "border-[#E6E1D6] hover:border-[#CFC9BC]"
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
@@ -481,7 +481,7 @@ export default function ItineraryPanel({
                                       rel="noreferrer"
                                       onClick={(e) => e.stopPropagation()}
                                       title="在 Google Maps 開啟導航"
-                                      className="text-[#0F766E] hover:text-[#0C5E58]"
+                                      className="text-[#00853E] hover:text-[#006E33]"
                                     >
                                       <ExternalLink className="w-3 h-3" />
                                     </a>
@@ -592,7 +592,7 @@ export default function ItineraryPanel({
                       type="button"
                       disabled={!addingPlaceId || reordering}
                       onClick={() => addStopToDay(dayNum)}
-                      className="px-3.5 py-2 rounded-xl bg-[#0F766E] hover:bg-[#0C5E58] disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl bg-[#00853E] hover:bg-[#006E33] disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       加入

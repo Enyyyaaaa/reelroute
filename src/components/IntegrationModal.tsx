@@ -59,9 +59,9 @@ export default function IntegrationModal({
         <div className="px-6 py-4 border-b border-[#E5E1D8] flex items-center justify-between">
           <h2
             id="integration-modal-title"
-            className="font-bold text-base text-[#1C1B18] flex items-center gap-2"
+            className="font-bold text-base text-[#181816] flex items-center gap-2"
           >
-            <Instagram className="w-4 h-4 text-[#D94F3D]" />
+            <Instagram className="w-4 h-4 text-[#DF4C2C]" />
             連結 IG Chatbot 與 Meta Muse
           </h2>
           <button
@@ -85,7 +85,7 @@ export default function IntegrationModal({
                   : "text-[#545049] hover:text-[#1C1B18]"
               }`}
             >
-              <Instagram className="w-3.5 h-3.5 text-[#D94F3D]" />
+              <Instagram className="w-3.5 h-3.5 text-[#DF4C2C]" />
               IG DM Chatbot
             </button>
             <button
@@ -93,11 +93,11 @@ export default function IntegrationModal({
               onClick={() => setTab("muse")}
               className={`py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 tab === "muse"
-                  ? "bg-white text-[#1C1B18] shadow-[0_1px_4px_rgba(28,27,24,0.08)]"
-                  : "text-[#545049] hover:text-[#1C1B18]"
+                  ? "bg-white text-[#181816] shadow-[0_1px_4px_rgba(24,24,22,0.08)]"
+                  : "text-[#4E4B44] hover:text-[#181816]"
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#0F766E]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#00853E]" />
               Meta Muse 批次匯入
             </button>
           </div>
@@ -111,14 +111,14 @@ export default function IntegrationModal({
                 {tripTitle}」的地圖。
               </p>
 
-              <div className="p-4 rounded-2xl bg-[#FAF9F5] border border-[#E5E1D8] flex items-center justify-between gap-3">
-                <code className="font-mono tabular-nums text-sm font-bold text-[#D94F3D]">
+              <div className="p-4 rounded-2xl bg-[#FFF0E8]/70 border border-[#F9C9B6] flex items-center justify-between gap-3">
+                <code className="font-mono tabular-nums text-sm font-bold text-[#C83E20]">
                   {bindCommand}
                 </code>
                 <button
                   type="button"
                   onClick={() => copy(bindCommand, "bind")}
-                  className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1C1B18] hover:bg-[#33312C] text-white text-xs font-semibold transition cursor-pointer"
+                  className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00853E] hover:bg-[#006E33] text-white text-xs font-semibold transition cursor-pointer"
                 >
                   {copiedKey === "bind" ? (
                     <>
@@ -171,14 +171,14 @@ export default function IntegrationModal({
                 <div className="text-xs font-semibold text-[#545049] mb-1.5">
                   OpenAPI 規格網址
                 </div>
-                <div className="p-3 rounded-xl bg-[#FAF9F5] border border-[#E5E1D8] flex items-center justify-between gap-2">
-                  <code className="font-mono text-xs text-[#0F766E] truncate">
+                <div className="p-3 rounded-xl bg-[#E6F6EC]/60 border border-[#B7E4C9] flex items-center justify-between gap-2">
+                  <code className="font-mono text-xs text-[#006E33] truncate">
                     {openApiUrl}
                   </code>
                   <button
                     type="button"
                     onClick={() => copy(openApiUrl, "openapi")}
-                    className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0C5E58] text-white text-xs font-semibold transition cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#00853E] hover:bg-[#006E33] text-white text-xs font-semibold transition cursor-pointer"
                   >
                     {copiedKey === "openapi" ? (
                       <>

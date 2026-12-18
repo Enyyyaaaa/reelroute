@@ -178,27 +178,27 @@ export default function HomeClient() {
   const missingCoreEnv = health && (!health.supabase || !health.gemini);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F9F8F4]">
+    <div className="min-h-screen flex flex-col bg-[#FDFCF9]">
       {/* Minimal Editorial Header */}
-      <header className="border-b border-[#E5E1D8] bg-[#F9F8F4]/90 backdrop-blur-md sticky top-0 z-20">
+      <header className="border-b border-[#E6E1D6] bg-[#FDFCF9]/90 backdrop-blur-md sticky top-0 z-20">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#D94F3D] text-white flex items-center justify-center shadow-[0_2px_8px_rgba(217,79,61,0.28)]">
+            <div className="w-8 h-8 rounded-lg bg-[#00853E] text-white flex items-center justify-center shadow-[0_2px_8px_rgba(0,133,62,0.28)]">
               <Compass className="w-4.5 h-4.5" strokeWidth={2.1} />
             </div>
-            <span className="font-bold text-lg tracking-tight text-[#1C1B18]">
+            <span className="font-bold text-lg tracking-tight text-[#181816]">
               ReelRoute
             </span>
           </div>
 
-          <div className="flex items-center gap-4 text-xs font-medium text-[#545049]">
+          <div className="flex items-center gap-4 text-xs font-medium text-[#4E4B44]">
             <span className="hidden sm:inline-flex items-center gap-1.5">
-              <Instagram className="w-3.5 h-3.5 text-[#D94F3D]" />
+              <Instagram className="w-3.5 h-3.5 text-[#DF4C2C]" />
               IG Reels 私訊匯入
             </span>
             <span className="hidden sm:inline text-[#D4CFC3]">|</span>
             <span className="hidden sm:inline-flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-[#0F766E]" />
+              <Users className="w-3.5 h-3.5 text-[#00853E]" />
               免註冊多人房間
             </span>
           </div>
@@ -229,52 +229,52 @@ export default function HomeClient() {
         {/* Left Editorial Narrative + Itinerary-style 3-Step Workflow */}
         <div className="lg:col-span-6 space-y-8 lg:pt-3">
           <div className="space-y-4">
-            <h1 className="text-3xl sm:text-[2.75rem] font-extrabold tracking-[-0.025em] leading-[1.16] text-[#1C1B18] text-balance">
+            <h1 className="text-3xl sm:text-[2.75rem] font-extrabold tracking-[-0.025em] leading-[1.16] text-[#181816] text-balance">
               滑到的旅遊 Reels，
               <br />
-              <span className="text-[#D94F3D]">直接變順路行程。</span>
+              <span className="text-[#008F44]">直接變順路行程。</span>
             </h1>
 
-            <p className="text-[#545049] text-base leading-[1.7] max-w-[54ch]">
+            <p className="text-[#4E4B44] text-base leading-[1.7] max-w-[54ch]">
               不用再截圖堆滿相簿、逐家查地址與公休日。把 Instagram Reels
               直接分享給專屬 IG 小幫手，AI 自動辨識店名與亮點、釘上互動地圖，並與旅伴一起依真實路網距離排好每日動線。
             </p>
           </div>
 
-          {/* Authored Vertical Route-Line Steps (mirrors the product's itinerary metaphor) */}
-          <ol className="relative pl-6 space-y-6 border-l border-[#DED9CD] ml-3">
+          {/* Authored Vertical Route-Line Steps styled in the reference editorial tile trio */}
+          <ol className="relative pl-6 space-y-6 border-l border-[#E0DBD0] ml-3">
             <li className="relative">
-              <span className="absolute -left-[35px] top-0.5 w-6 h-6 rounded-full bg-[#D94F3D] text-white flex items-center justify-center shadow-[0_2px_6px_rgba(217,79,61,0.28)]">
+              <span className="absolute -left-[35px] top-0.5 w-6 h-6 rounded-lg bg-[#F6C8DC] text-[#9A2358] flex items-center justify-center shadow-[0_2px_6px_rgba(184,51,106,0.18)]">
                 <Instagram className="w-3.5 h-3.5" strokeWidth={2.2} />
               </span>
-              <h2 className="font-bold text-sm text-[#1C1B18]">
+              <h2 className="font-bold text-sm text-[#181816]">
                 分享 IG Reels、貼文截圖或 Threads 連結
               </h2>
-              <p className="text-xs text-[#545049] mt-1 leading-relaxed">
+              <p className="text-xs text-[#4E4B44] mt-1 leading-relaxed">
                 在 IG 按紙飛機傳給 Bot，多模態 AI 讀懂畫面字幕與旁白語音；也預留 OpenAPI 支援 Meta Muse 批次匯入 IG 珍藏。
               </p>
             </li>
 
             <li className="relative">
-              <span className="absolute -left-[35px] top-0.5 w-6 h-6 rounded-full bg-[#0F766E] text-white flex items-center justify-center shadow-[0_2px_6px_rgba(15,118,110,0.28)]">
+              <span className="absolute -left-[35px] top-0.5 w-6 h-6 rounded-lg bg-[#008F44] text-white flex items-center justify-center shadow-[0_2px_6px_rgba(0,143,68,0.26)]">
                 <MapPin className="w-3.5 h-3.5" strokeWidth={2.2} />
               </span>
-              <h2 className="font-bold text-sm text-[#1C1B18]">
+              <h2 className="font-bold text-sm text-[#181816]">
                 旅伴共享互動地圖與景點池
               </h2>
-              <p className="text-xs text-[#545049] mt-1 leading-relaxed">
+              <p className="text-xs text-[#4E4B44] mt-1 leading-relaxed">
                 透過 6 碼房間邀請碼加入同一趟旅行，依分類在地圖看相對位置，共同標記必去、投票與留言備忘。
               </p>
             </li>
 
             <li className="relative">
-              <span className="absolute -left-[35px] top-0.5 w-6 h-6 rounded-full bg-[#1C1B18] text-white flex items-center justify-center shadow-[0_2px_6px_rgba(28,27,24,0.22)]">
+              <span className="absolute -left-[35px] top-0.5 w-6 h-6 rounded-lg bg-[#F0A036] text-[#181816] flex items-center justify-center shadow-[0_2px_6px_rgba(240,160,54,0.28)]">
                 <Route className="w-3.5 h-3.5" strokeWidth={2.2} />
               </span>
-              <h2 className="font-bold text-sm text-[#1C1B18]">
+              <h2 className="font-bold text-sm text-[#181816]">
                 混合式 AI 動線排程與公休日防呆
               </h2>
-              <p className="text-xs text-[#545049] mt-1 leading-relaxed">
+              <p className="text-xs text-[#4E4B44] mt-1 leading-relaxed">
                 結合真實路網移動時間、營業時間與公休日自動順路分天，手動微調撞到公休日立即提醒。
               </p>
             </li>
@@ -282,8 +282,8 @@ export default function HomeClient() {
 
           {/* Recent Trips Quick Resume */}
           {recentTrips.length > 0 && (
-            <div className="pt-6 border-t border-[#E5E1D8]">
-              <p className="text-xs font-semibold text-[#545049] mb-3">
+            <div className="pt-6 border-t border-[#E6E1D6]">
+              <p className="text-xs font-semibold text-[#4E4B44] mb-3">
                 繼續規劃最近的旅程
               </p>
               <div className="flex flex-wrap gap-2">
@@ -292,13 +292,13 @@ export default function HomeClient() {
                     key={rt.room_code}
                     type="button"
                     onClick={() => router.push(`/trips/${rt.room_code}`)}
-                    className="group inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#E5E1D8] hover:border-[#D94F3D] text-sm font-medium text-[#1C1B18] transition cursor-pointer shadow-[0_2px_8px_rgba(28,27,24,0.04)]"
+                    className="group inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#E6E1D6] hover:border-[#00853E] text-sm font-medium text-[#181816] transition cursor-pointer shadow-[0_2px_8px_rgba(24,24,22,0.04)]"
                   >
-                    <span className="font-mono tabular-nums text-xs px-1.5 py-0.5 rounded-md bg-[#F4F1EA] text-[#D94F3D] font-bold">
+                    <span className="font-mono tabular-nums text-xs px-1.5 py-0.5 rounded-md bg-[#FFF0E8] text-[#C83E20] font-bold">
                       {rt.room_code}
                     </span>
                     <span className="max-w-[160px] truncate">{rt.title}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#6B665D] group-hover:text-[#D94F3D] group-hover:translate-x-0.5 transition" />
+                    <ArrowRight className="w-3.5 h-3.5 text-[#68645B] group-hover:text-[#00853E] group-hover:translate-x-0.5 transition" />
                   </button>
                 ))}
               </div>
@@ -497,7 +497,7 @@ export default function HomeClient() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full mt-2 py-3.5 rounded-xl bg-[#D94F3D] hover:bg-[#BE4131] active:scale-[0.99] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-[0_6px_18px_rgba(217,79,61,0.24)] cursor-pointer"
+                  className="w-full mt-2 py-3.5 rounded-xl bg-[#00853E] hover:bg-[#006E33] active:scale-[0.99] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-[0_6px_18px_rgba(0,133,62,0.24)] cursor-pointer"
                 >
                   {loading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -512,7 +512,7 @@ export default function HomeClient() {
                 <div>
                   <label
                     htmlFor="join-nickname"
-                    className="block text-xs font-semibold text-[#545049] mb-1.5"
+                    className="block text-xs font-semibold text-[#4E4B44] mb-1.5"
                   >
                     你的暱稱
                   </label>
@@ -522,16 +522,16 @@ export default function HomeClient() {
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
                     placeholder="例如：小華"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#0F766E] text-sm text-[#1C1B18] placeholder:text-[#78736A] transition"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E6E1D6] bg-[#FAF8F4] focus:bg-white focus:border-[#DF4C2C] text-sm text-[#181816] placeholder:text-[#78736A] transition"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="join-code"
-                    className="block text-xs font-semibold text-[#545049] mb-1.5"
+                    className="block text-xs font-semibold text-[#4E4B44] mb-1.5"
                   >
-                    6 碼房間邀請碼 <span className="text-[#D94F3D]">*</span>
+                    6 碼房間邀請碼 <span className="text-[#DF4C2C]">*</span>
                   </label>
                   <input
                     id="join-code"
@@ -541,14 +541,14 @@ export default function HomeClient() {
                     onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                     placeholder="TYO482"
                     maxLength={10}
-                    className="w-full px-4 py-3.5 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#0F766E] font-mono tabular-nums text-lg font-bold tracking-[0.22em] uppercase text-center text-[#1C1B18] placeholder:text-[#9A948A] transition"
+                    className="w-full px-4 py-3.5 rounded-xl border border-[#E6E1D6] bg-[#FAF8F4] focus:bg-white focus:border-[#DF4C2C] font-mono tabular-nums text-lg font-bold tracking-[0.22em] uppercase text-center text-[#181816] placeholder:text-[#9A948A] transition"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3.5 rounded-xl bg-[#0F766E] hover:bg-[#0C5E58] active:scale-[0.99] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-[0_6px_18px_rgba(15,118,110,0.22)] cursor-pointer"
+                  className="w-full py-3.5 rounded-xl bg-[#DF4C2C] hover:bg-[#C43C1E] active:scale-[0.99] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-[0_6px_18px_rgba(223,76,44,0.24)] cursor-pointer"
                 >
                   {loading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

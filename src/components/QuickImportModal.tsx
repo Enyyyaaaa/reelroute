@@ -149,9 +149,9 @@ export default function QuickImportModal({
         <div className="px-6 py-4 border-b border-[#E5E1D8] flex items-center justify-between">
           <h2
             id="import-modal-title"
-            className="font-bold text-base text-[#1C1B18] flex items-center gap-2"
+            className="font-bold text-base text-[#181816] flex items-center gap-2"
           >
-            <Sparkles className="w-4 h-4 text-[#D94F3D]" />
+            <Sparkles className="w-4 h-4 text-[#00853E]" />
             匯入旅遊地點
           </h2>
           <button
@@ -179,7 +179,7 @@ export default function QuickImportModal({
                   : "text-[#545049] hover:text-[#1C1B18]"
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#D94F3D]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#00853E]" />
               AI 自動解析
             </button>
             <button
@@ -190,11 +190,11 @@ export default function QuickImportModal({
               }}
               className={`py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 tab === "manual"
-                  ? "bg-white text-[#1C1B18] shadow-[0_1px_4px_rgba(28,27,24,0.08)]"
-                  : "text-[#545049] hover:text-[#1C1B18]"
+                  ? "bg-white text-[#181816] shadow-[0_1px_4px_rgba(24,24,22,0.08)]"
+                  : "text-[#4E4B44] hover:text-[#181816]"
               }`}
             >
-              <PencilLine className="w-3.5 h-3.5 text-[#0F766E]" />
+              <PencilLine className="w-3.5 h-3.5 text-[#DF4C2C]" />
               手動新增地點
             </button>
           </div>
@@ -265,7 +265,7 @@ export default function QuickImportModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 rounded-xl bg-[#D94F3D] hover:bg-[#BE4131] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-[0_6px_16px_rgba(217,79,61,0.22)] cursor-pointer"
+                className="w-full py-3 rounded-xl bg-[#00853E] hover:bg-[#006E33] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-[0_6px_16px_rgba(0,133,62,0.22)] cursor-pointer"
               >
                 {loading ? (
                   <>
@@ -379,7 +379,7 @@ export default function QuickImportModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 rounded-xl bg-[#0F766E] hover:bg-[#0C5E58] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full py-3 rounded-xl bg-[#DF4C2C] hover:bg-[#C43C1E] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 {loading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

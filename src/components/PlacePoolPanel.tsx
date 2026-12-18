@@ -148,7 +148,7 @@ export default function PlacePoolPanel({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜尋店名、區域、特色或推薦旅伴..."
             aria-label="搜尋景點池"
-            className="w-full pl-9 pr-8 py-2 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#D94F3D] text-xs text-[#1C1B18] placeholder:text-[#78736A] transition"
+            className="w-full pl-9 pr-8 py-2 rounded-xl border border-[#E6E1D6] bg-[#FAF8F4] focus:bg-white focus:border-[#00853E] text-xs text-[#181816] placeholder:text-[#78736A] transition"
           />
           {query && (
             <button
@@ -203,16 +203,16 @@ export default function PlacePoolPanel({
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {filtered.length === 0 ? (
           <div className="text-center py-12 px-5 bg-white rounded-2xl border border-dashed border-[#D4CFC3] space-y-4">
-            <div className="w-11 h-11 rounded-2xl bg-[#F4F1EA] text-[#D94F3D] flex items-center justify-center mx-auto">
+            <div className="w-11 h-11 rounded-2xl bg-[#E6F6EC] text-[#00853E] flex items-center justify-center mx-auto">
               <Compass className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-bold text-sm text-[#1C1B18]">
+              <p className="font-bold text-sm text-[#181816]">
                 {places.length === 0
                   ? "還沒有收藏任何地點"
                   : "找不到符合條件的地點"}
               </p>
-              <p className="text-xs text-[#545049] mt-1 leading-relaxed max-w-[32ch] mx-auto">
+              <p className="text-xs text-[#4E4B44] mt-1 leading-relaxed max-w-[32ch] mx-auto">
                 {places.length === 0
                   ? "綁定 IG Bot 直接把 Reels 分享過來，或手動貼上連結與截圖開始建立景點池。"
                   : "試著清除關鍵字或切換回「全部」分類查看。"}
@@ -223,7 +223,7 @@ export default function PlacePoolPanel({
                 <button
                   type="button"
                   onClick={onOpenIntegration}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#F5C6BE] bg-[#FEF6F4] hover:bg-[#FCEBE7] text-[#BE4131] text-xs font-semibold transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#F4C4D8] bg-[#FDF0F6] hover:bg-[#FCE3EE] text-[#9E2659] text-xs font-semibold transition cursor-pointer"
                 >
                   <Instagram className="w-3.5 h-3.5" />
                   綁定 IG Bot
@@ -231,7 +231,7 @@ export default function PlacePoolPanel({
                 <button
                   type="button"
                   onClick={onOpenImport}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1C1B18] hover:bg-[#33312C] text-white text-xs font-semibold transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00853E] hover:bg-[#006E33] text-white text-xs font-semibold transition cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   快速匯入地點
@@ -272,8 +272,8 @@ export default function PlacePoolPanel({
                 onClick={() => onSelectPlace(place.id)}
                 className={`rounded-2xl bg-white border p-4 transition cursor-pointer ${
                   isSelected
-                    ? "border-[#D94F3D] shadow-[0_6px_20px_rgba(217,79,61,0.12)]"
-                    : "border-[#E5E1D8] hover:border-[#CFC9BC] hover:shadow-[0_4px_14px_rgba(28,27,24,0.05)]"
+                    ? "border-[#00853E] shadow-[0_6px_20px_rgba(0,133,62,0.12)]"
+                    : "border-[#E6E1D6] hover:border-[#CFC9BC] hover:shadow-[0_4px_14px_rgba(24,24,22,0.05)]"
                 }`}
               >
                 {/* Header Row */}
@@ -337,7 +337,7 @@ export default function PlacePoolPanel({
                       onClick={() =>
                         onUpdatePlace(place.id, { increment_vote: true })
                       }
-                      className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-[#E5E1D8] hover:border-[#0F766E] hover:text-[#0F766E] text-xs font-semibold tabular-nums text-[#545049] transition cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-[#E6E1D6] hover:border-[#00853E] hover:text-[#00853E] text-xs font-semibold tabular-nums text-[#4E4B44] transition cursor-pointer"
                     >
                       <ThumbsUp className="w-3.5 h-3.5" />
                       {place.votes}
@@ -350,7 +350,7 @@ export default function PlacePoolPanel({
                   <div className="mt-2.5 space-y-1.5 text-xs text-[#44403C] leading-relaxed">
                     {place.highlights && <p>{place.highlights}</p>}
                     {place.recommend_reason && (
-                      <div className="flex items-start gap-1.5 text-[#0F766E] bg-[#F0FDFA] border border-[#CCFBF1]/80 px-2.5 py-1.5 rounded-xl">
+                      <div className="flex items-start gap-1.5 text-[#006E33] bg-[#E6F6EC] border border-[#B7E4C9]/80 px-2.5 py-1.5 rounded-xl">
                         <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                         <span>{place.recommend_reason}</span>
                       </div>
@@ -392,7 +392,7 @@ export default function PlacePoolPanel({
                       href={gmapsUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[#0F766E] hover:underline underline-offset-2 font-semibold"
+                      className="inline-flex items-center gap-1 text-[#00853E] hover:underline underline-offset-2 font-semibold"
                     >
                       Google Maps
                       <ExternalLink className="w-3 h-3" />
@@ -404,8 +404,8 @@ export default function PlacePoolPanel({
                       }
                       className={`inline-flex items-center gap-1 font-medium cursor-pointer transition ${
                         isRelocating
-                          ? "text-[#D94F3D] font-bold"
-                          : "hover:text-[#1C1B18]"
+                          ? "text-[#DF4C2C] font-bold"
+                          : "hover:text-[#181816]"
                       }`}
                     >
                       <Crosshair className="w-3.5 h-3.5" />
@@ -418,8 +418,8 @@ export default function PlacePoolPanel({
                       }
                       className={`inline-flex items-center gap-1 font-medium cursor-pointer transition ${
                         isEditing
-                          ? "text-[#0F766E] font-bold"
-                          : "hover:text-[#1C1B18]"
+                          ? "text-[#00853E] font-bold"
+                          : "hover:text-[#181816]"
                       }`}
                     >
                       <Pencil className="w-3.5 h-3.5" />
@@ -547,7 +547,7 @@ export default function PlacePoolPanel({
                       <button
                         type="button"
                         onClick={() => saveEdit(place)}
-                        className="px-3.5 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0C5E58] text-white font-semibold cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-lg bg-[#00853E] hover:bg-[#006E33] text-white font-semibold cursor-pointer"
                       >
                         儲存變更
                       </button>

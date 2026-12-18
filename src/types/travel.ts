@@ -125,38 +125,38 @@ export const CATEGORY_META: Record<
 > = {
   attraction: {
     label: "景點",
-    color: "#0F766E",
-    bg: "#CCFBF1",
+    color: "#00853E",
+    bg: "#E6F6EC",
     emoji: "🗺️",
   },
   restaurant: {
     label: "餐廳",
-    color: "#DC2626",
-    bg: "#FEE2E2",
+    color: "#D94626",
+    bg: "#FFF0E8",
     emoji: "🍽️",
   },
   cafe: {
     label: "咖啡廳",
-    color: "#B45309",
-    bg: "#FEF3C7",
+    color: "#B46508",
+    bg: "#FFF2D6",
     emoji: "☕",
   },
   shopping: {
     label: "購物",
-    color: "#7C3AED",
-    bg: "#EDE9FE",
+    color: "#B8336A",
+    bg: "#FCEBF3",
     emoji: "🛍️",
   },
   hotel: {
     label: "住宿",
-    color: "#2563EB",
-    bg: "#DBEAFE",
+    color: "#181816",
+    bg: "#ECEAE2",
     emoji: "🏨",
   },
   other: {
     label: "其他",
-    color: "#4B5563",
-    bg: "#F3F4F6",
+    color: "#57554B",
+    bg: "#ECEAE1",
     emoji: "📍",
   },
 };
@@ -172,12 +172,12 @@ export const DAY_OF_WEEK_LABELS: Record<DayOfWeek, string> = {
 };
 
 export const DAY_COLORS = [
-  "#E05A47",
-  "#0F766E",
-  "#2563EB",
-  "#D97706",
-  "#7C3AED",
-  "#DB2777",
-  "#059669",
-  "#4F46E5",
+  "#008F44",
+  "#E45232",
+  "#E69524",
+  "#C83E74",
+  "#0D735E",
+  "#7A4A2E",
+  "#3B6E3A",
+  "#B83B28",
 ];

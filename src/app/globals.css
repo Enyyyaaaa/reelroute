@@ -1,18 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f9f8f4;
-  --bg-panel: #f4f1ea;
+  --bg-canvas: #fdfcf9;
+  --bg-panel: #f3efe8;
   --bg-surface: #ffffff;
-  --border-subtle: #e5e1d8;
+  --border-subtle: #e6e1d6;
   --border-strong: #d4cfc3;
-  --accent-coral: #d94f3d;
-  --accent-coral-hover: #be4131;
-  --accent-teal: #0f766e;
-  --accent-teal-hover: #0c5e58;
-  --text-primary: #1c1b18;
-  --text-secondary: #545049;
-  --text-muted: #6b665d;
+  --brand-green: #00853e;
+  --brand-green-hover: #006e33;
+  --brand-green-soft: #e6f6ec;
+  --accent-vermilion: #e04f30;
+  --accent-vermilion-hover: #c53e21;
+  --accent-marigold: #f0a036;
+  --accent-blush: #f6c8dc;
+  --text-primary: #181816;
+  --text-secondary: #4e4b44;
+  --text-muted: #68645b;
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -26,7 +29,7 @@ body {
     sans-serif;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  caret-color: var(--accent-coral);
+  caret-color: var(--brand-green);
   text-rendering: optimizeLegibility;
 }
 
@@ -36,7 +39,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--accent-coral);
+  outline: 2px solid var(--brand-green);
   outline-offset: 2px;
 }
 
@@ -140,6 +143,6 @@ textarea:focus-visible {
 
 .reelroute-pin-selected {
   transform: scale(1.22);
-  box-shadow: 0 0 0 4px rgba(217, 79, 61, 0.3),
-    0 8px 18px rgba(28, 27, 24, 0.3);
+  box-shadow: 0 0 0 4px rgba(0, 143, 68, 0.34),
+    0 8px 18px rgba(24, 24, 22, 0.3);
 }

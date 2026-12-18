@@ -15,7 +15,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-Hant">
-      <body className="min-h-screen bg-[#F9F8F4] text-[#1C1B18] antialiased selection:bg-[#E05A47]/20 selection:text-[#1C1B18]">
+      <body className="min-h-screen bg-[#FDFCF9] text-[#181816] antialiased selection:bg-[#008F44]/20 selection:text-[#181816]">
         {children}
       </body>
     </html>

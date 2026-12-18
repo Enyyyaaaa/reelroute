@@ -292,27 +292,27 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
       : null;
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-[#F9F8F4]">
+    <div className="h-screen flex flex-col overflow-hidden bg-[#FDFCF9]">
       {/* Top Workspace Bar */}
-      <header className="shrink-0 bg-white border-b border-[#E5E1D8] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-20">
+      <header className="shrink-0 bg-white border-b border-[#E6E1D6] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-20">
         <div className="flex items-center gap-2.5 min-w-0">
           <Link
             href="/"
             aria-label="返回首頁"
-            className="p-2 rounded-xl hover:bg-[#F4F1EA] text-[#545049] transition"
+            className="p-2 rounded-xl hover:bg-[#F3EFE8] text-[#4E4B44] transition"
             title="回首頁"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="font-bold text-sm sm:text-base text-[#1C1B18] truncate">
+              <h1 className="font-bold text-sm sm:text-base text-[#181816] truncate">
                 {trip.title}
               </h1>
               <button
                 type="button"
                 onClick={copyRoomInvite}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F4F1EA] hover:bg-[#E5E1D8] font-mono tabular-nums text-xs font-bold text-[#D94F3D] transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FFF0E8] hover:bg-[#FFE3D3] font-mono tabular-nums text-xs font-bold text-[#C83E20] transition cursor-pointer"
                 title="點擊複製房間邀請碼與連結"
               >
                 {trip.room_code}
@@ -323,13 +323,13 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 )}
               </button>
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#545049] tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#4E4B44] tabular-nums">
               <span className="inline-flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-[#6B665D]" />
+                <MapPin className="w-3 h-3 text-[#00853E]" />
                 {trip.destination} · {trip.start_date} ~ {trip.end_date}
               </span>
               <span className="hidden md:inline-flex items-center gap-1">
-                <Users className="w-3 h-3 text-[#6B665D]" />
+                <Users className="w-3 h-3 text-[#68645B]" />
                 {members.map((m) => m.nickname).join("、") || nickname}
               </span>
             </div>
@@ -347,7 +347,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 onChange={(e) => setNickDraft(e.target.value)}
                 onBlur={() => setEditingNick(false)}
                 placeholder="輸入暱稱"
-                className="w-24 px-2.5 py-1.5 rounded-xl border border-[#D94F3D] bg-white text-xs text-[#1C1B18]"
+                className="w-24 px-2.5 py-1.5 rounded-xl border border-[#00853E] bg-white text-xs text-[#181816]"
               />
             </form>
           ) : (
@@ -358,9 +358,9 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 setEditingNick(true);
               }}
               title="點擊更改你的顯示暱稱"
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#E5E1D8] hover:bg-[#F4F1EA] text-xs font-medium text-[#545049] transition cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#E6E1D6] hover:bg-[#F3EFE8] text-xs font-medium text-[#4E4B44] transition cursor-pointer"
             >
-              <UserRound className="w-3.5 h-3.5 text-[#0F766E]" />
+              <UserRound className="w-3.5 h-3.5 text-[#00853E]" />
               {nickname}
             </button>
           )}
@@ -371,17 +371,17 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
             disabled={refreshing}
             title="同步最新資料"
             aria-label="同步最新資料"
-            className="p-2 rounded-xl border border-[#E5E1D8] hover:bg-[#F4F1EA] text-[#545049] transition cursor-pointer"
+            className="p-2 rounded-xl border border-[#E6E1D6] hover:bg-[#F3EFE8] text-[#4E4B44] transition cursor-pointer"
           >
             <RefreshCw
-              className={`w-4 h-4 ${refreshing ? "animate-spin text-[#0F766E]" : ""}`}
+              className={`w-4 h-4 ${refreshing ? "animate-spin text-[#00853E]" : ""}`}
             />
           </button>
 
           <button
             type="button"
             onClick={() => setShowIntegration(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#F5C6BE] bg-[#FEF6F4] hover:bg-[#FCEBE7] text-[#BE4131] text-xs font-semibold transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#F4C4D8] bg-[#FDF0F6] hover:bg-[#FCE3EE] text-[#9E2659] text-xs font-semibold transition cursor-pointer"
           >
             <Instagram className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">IG Bot / Muse</span>
@@ -390,7 +390,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
           <button
             type="button"
             onClick={() => setShowImport(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1C1B18] hover:bg-[#33312C] text-white text-xs font-semibold transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00853E] hover:bg-[#006E33] text-white text-xs font-semibold shadow-[0_2px_8px_rgba(0,133,62,0.22)] transition cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             匯入地點
@@ -402,16 +402,16 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
       <div className="flex-1 flex min-h-0 overflow-hidden relative">
         {/* Left Sidebar */}
         <section
-          className={`w-full lg:w-[460px] xl:w-[500px] shrink-0 border-r border-[#E5E1D8] flex flex-col bg-[#F9F8F4] min-h-0 ${
+          className={`w-full lg:w-[460px] xl:w-[500px] shrink-0 border-r border-[#E6E1D6] flex flex-col bg-[#FDFCF9] min-h-0 ${
             mobileView === "map" ? "hidden lg:flex" : "flex"
           }`}
         >
           {/* Mode Switch Tabs */}
-          <div className="px-4 pt-3 pb-2.5 bg-white border-b border-[#E5E1D8]">
+          <div className="px-4 pt-3 pb-2.5 bg-white border-b border-[#E6E1D6]">
             <div
               role="tablist"
               aria-label="切換景點池與 AI 行程表"
-              className="grid grid-cols-2 p-1 rounded-xl bg-[#F4F1EA]"
+              className="grid grid-cols-2 p-1 rounded-xl bg-[#F3EFE8]"
             >
               <button
                 type="button"
@@ -420,11 +420,11 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 onClick={() => setMode("pool")}
                 className={`py-2 rounded-lg text-xs font-bold tabular-nums flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   mode === "pool"
-                    ? "bg-white text-[#1C1B18] shadow-[0_1px_4px_rgba(28,27,24,0.08)]"
-                    : "text-[#545049] hover:text-[#1C1B18]"
+                    ? "bg-white text-[#181816] shadow-[0_1px_4px_rgba(24,24,22,0.08)]"
+                    : "text-[#4E4B44] hover:text-[#181816]"
                 }`}
               >
-                <Compass className="w-3.5 h-3.5 text-[#D94F3D]" />
+                <Compass className="w-3.5 h-3.5 text-[#DF4C2C]" />
                 景點池 ({places.length})
               </button>
               <button
@@ -434,11 +434,11 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 onClick={() => setMode("itinerary")}
                 className={`py-2 rounded-lg text-xs font-bold tabular-nums flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   mode === "itinerary"
-                    ? "bg-white text-[#1C1B18] shadow-[0_1px_4px_rgba(28,27,24,0.08)]"
-                    : "text-[#545049] hover:text-[#1C1B18]"
+                    ? "bg-white text-[#181816] shadow-[0_1px_4px_rgba(24,24,22,0.08)]"
+                    : "text-[#4E4B44] hover:text-[#181816]"
                 }`}
               >
-                <Route className="w-3.5 h-3.5 text-[#0F766E]" />
+                <Route className="w-3.5 h-3.5 text-[#00853E]" />
                 AI 行程表 ({itinerary.length})
               </button>
             </div>

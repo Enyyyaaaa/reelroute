@@ -179,8 +179,8 @@ export default function TravelMap({
               <div style="font-size:11px;font-weight:700;color:${color};font-variant-numeric:tabular-nums;">Day ${dayNum} · 第 ${idx + 1} 站（${escapeHtml(item.start_time)}–${escapeHtml(item.end_time)}）</div>
               <div style="font-weight:700;font-size:14px;color:#1C1B18;margin:3px 0 4px;">${escapeHtml(p.name)}</div>
               ${p.highlights ? `<div style="font-size:12px;color:#545049;margin-bottom:5px;">${escapeHtml(p.highlights)}</div>` : ""}
-              ${item.ai_note ? `<div style="font-size:11px;color:#0F766E;background:#F0FDFA;border:1px solid #CCFBF1;padding:5px 7px;border-radius:8px;margin-bottom:6px;">${escapeHtml(item.ai_note)}</div>` : ""}
-              <a href="${gmapsUrl}" target="_blank" rel="noreferrer" style="font-size:11px;font-weight:600;color:#0F766E;text-decoration:underline;text-underline-offset:2px;">在 Google Maps 導航 ↗</a>
+              ${item.ai_note ? `<div style="font-size:11px;color:#006E33;background:#E6F6EC;border:1px solid #B7E4C9;padding:5px 7px;border-radius:8px;margin-bottom:6px;">${escapeHtml(item.ai_note)}</div>` : ""}
+              <a href="${gmapsUrl}" target="_blank" rel="noreferrer" style="font-size:11px;font-weight:600;color:#00853E;text-decoration:underline;text-underline-offset:2px;">在 Google Maps 導航 ↗</a>
             </div>
           `;
 
@@ -235,7 +235,7 @@ export default function TravelMap({
             ${p.highlights ? `<div style="font-size:12px;color:#545049;margin-bottom:5px;">${escapeHtml(p.highlights)}</div>` : ""}
             ${closedStr ? `<div style="font-size:11px;font-weight:600;color:#B91C1C;margin-bottom:4px;">${escapeHtml(closedStr)}</div>` : ""}
             <div style="font-size:11px;color:#6B665D;margin-bottom:6px;">推薦人：${escapeHtml(p.added_by)} · ${p.votes} 票</div>
-            <a href="${gmapsUrl}" target="_blank" rel="noreferrer" style="font-size:11px;font-weight:600;color:#0F766E;text-decoration:underline;text-underline-offset:2px;">在 Google Maps 核對 ↗</a>
+            <a href="${gmapsUrl}" target="_blank" rel="noreferrer" style="font-size:11px;font-weight:600;color:#00853E;text-decoration:underline;text-underline-offset:2px;">在 Google Maps 核對 ↗</a>
           </div>
         `;
 
@@ -284,14 +284,14 @@ export default function TravelMap({
         title="顯示全部地點範圍"
         className="absolute top-3 right-3 z-[1000] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 hover:bg-white border border-[#E5E1D8] text-xs font-semibold text-[#1C1B18] shadow-[0_4px_14px_rgba(28,27,24,0.12)] transition cursor-pointer"
       >
-        <LocateFixed className="w-3.5 h-3.5 text-[#0F766E]" />
+        <LocateFixed className="w-3.5 h-3.5 text-[#00853E]" />
         總覽全部
       </button>
 
       {/* Relocation Banner with explicit Cancel exit */}
       {relocatingPlaceId && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] bg-[#1C1B18] text-white pl-4 pr-2 py-2 rounded-full text-xs font-semibold shadow-xl flex items-center gap-2.5">
-          <span className="w-2 h-2 rounded-full bg-[#D94F3D] animate-pulse" />
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] bg-[#181816] text-white pl-4 pr-2 py-2 rounded-full text-xs font-semibold shadow-xl flex items-center gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-[#00A651] animate-pulse" />
           <span>請在地圖上點擊正確位置來更新座標</span>
           <button
             type="button"
