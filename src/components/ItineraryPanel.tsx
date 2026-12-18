@@ -5,16 +5,15 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
-  Calendar,
   Car,
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
+  Clock,
   Footprints,
   Loader2,
+  Navigation,
   Plus,
-  Route,
+  SlidersHorizontal,
   Sparkles,
+  Star,
   TrainFront,
   Trash2,
 } from "lucide-react";
@@ -24,6 +23,7 @@ import {
   DAY_OF_WEEK_LABELS,
   type ItineraryItem,
   type Place,
+  type ScheduleWarning,
   type Trip,
 } from "@/types/travel";
 import {
@@ -32,6 +32,19 @@ import {
   getTripDayCount,
 } from "@/lib/schedule-validator";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { PuppyMapIllustration, PuppyMiniBadge } from "@/components/CuteDogIcons";
+
+const WARNING_BADGE: Record<ScheduleWarning["code"], string> = {
+  closed_on_day: "公休衝突",
+  outside_hours: "非營業時間",
+  exceeds_day_end: "超出時間",
+  unlocated: "尚未定位",
+};
+
+function shortDate(iso: string): string {
+  const parts = iso.split("-");
+  return parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : iso;
+}
 
 interface ItineraryPanelProps {
   trip: Trip;
@@ -74,7 +87,7 @@ export default function ItineraryPanel({
   onSwitchToPool,
 }: ItineraryPanelProps) {
   const [extraPrefs, setExtraPrefs] = useState("");
-  const [showPrefs, setShowPrefs] = useState(itinerary.length === 0);
+  const [showPrefs, setShowPrefs] = useState(false);
   const [addingPlaceId, setAddingPlaceId] = useState("");
 
   const dayCount = getTripDayCount(trip.start_date, trip.end_date);
@@ -136,7 +149,7 @@ export default function ItineraryPanel({
         place_id: addingPlaceId,
         day_number: targetDay,
         sort_order: targetCount,
-        ai_note: "手動加入行程",
+        ai_note: "手動加入",
       },
     ];
     setAddingPlaceId("");
@@ -152,109 +165,132 @@ export default function ItineraryPanel({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Top Planner Controls */}
-      <div className="p-4 bg-white border-b border-[#E5E1D8] space-y-3">
+      {/* Compact Top Bar */}
+      <div className="px-4 py-3 bg-white border-b border-[#E6E1D6] space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setShowPrefs((v) => !v)}
-            className="text-xs font-semibold text-[#545049] hover:text-[#1C1B18] inline-flex items-center gap-1.5 cursor-pointer"
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+              showPrefs
+                ? "border-[#00853E] bg-[#E6F6EC] text-[#006E33]"
+                : "border-[#E6E1D6] bg-[#FAF8F4] text-[#4E4B44] hover:border-[#CFC9BC]"
+            }`}
           >
-            <Calendar className="w-3.5 h-3.5 text-[#00853E]" />
+            <SlidersHorizontal className="w-3.5 h-3.5" />
             <span className="tabular-nums">
-              {trip.daily_start_time}–{trip.daily_end_time} · {dayCount} 天
+              {trip.daily_start_time}–{trip.daily_end_time}
             </span>
-            {showPrefs ? (
-              <ChevronUp className="w-3.5 h-3.5 text-[#00853E]" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5 text-[#00853E]" />
-            )}
+            <span className="text-[#9A948A]">·</span>
+            <TransportIcon className="w-3.5 h-3.5 text-[#00853E]" />
           </button>
 
           <button
             type="button"
             disabled={generating || places.length === 0}
             onClick={() => onGenerate(extraPrefs)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00853E] hover:bg-[#006E33] disabled:opacity-50 text-white text-xs font-semibold shadow-[0_4px_12px_rgba(0,133,62,0.24)] cursor-pointer transition"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#00853E] hover:bg-[#006E33] disabled:opacity-50 text-white text-xs font-bold shadow-[0_4px_12px_rgba(0,133,62,0.24)] cursor-pointer transition"
           >
             {generating ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                AI 規劃動線中...
+                排程中...
               </>
             ) : (
               <>
                 <Sparkles className="w-3.5 h-3.5" />
-                {itinerary.length > 0 ? "重新 AI 排程" : "一鍵 AI 智慧排程"}
+                {itinerary.length > 0 ? "重新 AI 排程" : "AI 一鍵排程"}
               </>
             )}
           </button>
         </div>
 
+        {/* Visual Pill Settings Drawer (less stiff than dropdowns) */}
         {showPrefs && (
-          <div className="p-3.5 rounded-2xl bg-[#FAF9F5] border border-[#E5E1D8] space-y-2.5 text-xs">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="animate-dialog-enter p-3.5 rounded-2xl bg-[#FAF8F4] border border-[#E6E1D6] space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] font-semibold text-[#545049] mb-1">
-                  每日出發
-                </label>
-                <input
-                  type="time"
-                  value={trip.daily_start_time}
-                  onChange={(e) =>
-                    onUpdateTripSettings({ daily_start_time: e.target.value })
-                  }
-                  className="w-full px-2 py-1.5 rounded-lg border border-[#E5E1D8] bg-white text-xs tabular-nums"
-                />
+                <span className="block text-[11px] font-bold text-[#4E4B44] mb-1">
+                  每日時段
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="time"
+                    value={trip.daily_start_time}
+                    onChange={(e) =>
+                      onUpdateTripSettings({ daily_start_time: e.target.value })
+                    }
+                    className="w-full px-2 py-1.5 rounded-lg border border-[#E6E1D6] bg-white text-xs tabular-nums"
+                  />
+                  <span className="text-[#68645B]">–</span>
+                  <input
+                    type="time"
+                    value={trip.daily_end_time}
+                    onChange={(e) =>
+                      onUpdateTripSettings({ daily_end_time: e.target.value })
+                    }
+                    className="w-full px-2 py-1.5 rounded-lg border border-[#E6E1D6] bg-white text-xs tabular-nums"
+                  />
+                </div>
               </div>
+
               <div>
-                <label className="block text-[11px] font-semibold text-[#545049] mb-1">
-                  每日結束
-                </label>
-                <input
-                  type="time"
-                  value={trip.daily_end_time}
-                  onChange={(e) =>
-                    onUpdateTripSettings({ daily_end_time: e.target.value })
-                  }
-                  className="w-full px-2 py-1.5 rounded-lg border border-[#E5E1D8] bg-white text-xs tabular-nums"
-                />
+                <span className="block text-[11px] font-bold text-[#4E4B44] mb-1">
+                  步調
+                </span>
+                <div className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      ["relaxed", "悠閒"],
+                      ["balanced", "適中"],
+                      ["packed", "充實"],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => onUpdateTripSettings({ pace: val })}
+                      className={`py-1.5 rounded-lg font-semibold transition cursor-pointer ${
+                        trip.pace === val
+                          ? "bg-[#00853E] text-white"
+                          : "bg-white border border-[#E6E1D6] text-[#4E4B44] hover:border-[#00853E]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#545049] mb-1">
-                  交通方式
-                </label>
-                <select
-                  value={trip.transport_mode}
-                  onChange={(e) =>
-                    onUpdateTripSettings({
-                      transport_mode: e.target.value as Trip["transport_mode"],
-                    })
-                  }
-                  className="w-full px-2 py-1.5 rounded-lg border border-[#E5E1D8] bg-white text-xs"
-                >
-                  <option value="transit">大眾運輸</option>
-                  <option value="driving">開車自駕</option>
-                  <option value="walking">純步行</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#545049] mb-1">
-                  行程步調
-                </label>
-                <select
-                  value={trip.pace}
-                  onChange={(e) =>
-                    onUpdateTripSettings({
-                      pace: e.target.value as Trip["pace"],
-                    })
-                  }
-                  className="w-full px-2 py-1.5 rounded-lg border border-[#E5E1D8] bg-white text-xs"
-                >
-                  <option value="relaxed">悠閒</option>
-                  <option value="balanced">適中</option>
-                  <option value="packed">充實</option>
-                </select>
+            </div>
+
+            <div>
+              <span className="block text-[11px] font-bold text-[#4E4B44] mb-1">
+                交通方式
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    ["transit", "大眾運輸", TrainFront],
+                    ["driving", "開車騎車", Car],
+                    ["walking", "純步行", Footprints],
+                  ] as const
+                ).map(([val, label, Icon]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() =>
+                      onUpdateTripSettings({ transport_mode: val })
+                    }
+                    className={`py-1.5 px-2 rounded-lg font-semibold inline-flex items-center justify-center gap-1 transition cursor-pointer ${
+                      trip.transport_mode === val
+                        ? "bg-[#181816] text-white"
+                        : "bg-white border border-[#E6E1D6] text-[#4E4B44] hover:border-[#181816]"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -262,24 +298,24 @@ export default function ItineraryPanel({
               type="text"
               value={extraPrefs}
               onChange={(e) => setExtraPrefs(e.target.value)}
-              placeholder="額外偏好（選填）：例「第二天排輕鬆一點、晚上想吃居酒屋」"
-              className="w-full px-3 py-2 rounded-lg border border-[#E5E1D8] bg-white text-xs text-[#1C1B18] placeholder:text-[#78736A]"
+              placeholder="偏好補充（例：Day 2 輕鬆點、晚餐吃居酒屋）"
+              className="w-full px-3 py-2 rounded-xl border border-[#E6E1D6] bg-white text-xs text-[#181816] placeholder:text-[#78736A]"
             />
           </div>
         )}
 
-        {/* Day Switch Tabs */}
+        {/* Day Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
           <button
             type="button"
             onClick={() => onSelectDay("all")}
-            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition ${
+            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
               activeDay === "all"
-                ? "bg-[#1C1B18] text-white"
-                : "bg-[#F4F1EA] text-[#545049] hover:bg-[#E5E1D8]"
+                ? "bg-[#181816] text-white"
+                : "bg-[#F3EFE8] text-[#4E4B44] hover:bg-[#E6E1D6]"
             }`}
           >
-            全部天數
+            全部
           </button>
           {daysArray.map((day) => {
             const color = DAY_COLORS[(day - 1) % DAY_COLORS.length];
@@ -290,78 +326,86 @@ export default function ItineraryPanel({
                 key={day}
                 type="button"
                 onClick={() => onSelectDay(day)}
-                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold tabular-nums cursor-pointer transition ${
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold tabular-nums cursor-pointer transition ${
                   active
-                    ? "text-white"
-                    : "bg-[#F4F1EA] text-[#545049] hover:bg-[#E5E1D8]"
+                    ? "text-white shadow-xs"
+                    : "bg-[#F3EFE8] text-[#4E4B44] hover:bg-[#E6E1D6]"
                 }`}
                 style={active ? { backgroundColor: color } : undefined}
               >
-                Day {day} ({DAY_OF_WEEK_LABELS[dow]})
+                D{day} · {DAY_OF_WEEK_LABELS[dow]}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Timeline Content */}
+      {/* Main Timeline Body */}
       <div className="flex-1 overflow-y-auto p-4 space-y-5">
-        {reordering && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#F3EFE8] text-[#4E4B44] text-xs font-medium">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00853E]" />
-            正在重新計算移動時間與營業時間檢查...
+        {generating && (
+          <div className="p-4 rounded-2xl bg-[#E6F6EC] border border-[#B7E4C9] flex items-center gap-3">
+            <PuppyMapIllustration className="w-16 h-14 shrink-0" wiggling />
+            <div className="text-xs text-[#006E33] space-y-0.5">
+              <div className="font-bold">小狗正在排最順動線...</div>
+              <div className="text-[#00853E]">計算真實交通距離並避開公休日</div>
+            </div>
           </div>
         )}
 
-        {overallTip && (
-          <div className="p-3.5 rounded-2xl bg-[#E6F6EC] border border-[#B7E4C9] text-[#006E33] text-xs leading-relaxed flex items-start gap-2">
-            <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
+        {reordering && !generating && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#F3EFE8] text-[#4E4B44] text-xs font-semibold">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00853E]" />
+            更新移動時間與公休檢查中...
+          </div>
+        )}
+
+        {overallTip && !generating && (
+          <div className="p-3 rounded-2xl bg-[#E6F6EC]/80 border border-[#B7E4C9] text-[#006E33] text-xs leading-relaxed flex items-start gap-2.5">
+            <PuppyMiniBadge size={26} />
             <div>
-              <strong>AI 動線總覽：</strong>
+              <span className="font-bold">動線重點：</span>
               {overallTip}
             </div>
           </div>
         )}
 
-        {itinerary.length === 0 ? (
-          <div className="text-center py-12 px-5 bg-white rounded-2xl border border-dashed border-[#D4CFC3] space-y-4">
-            <div className="w-11 h-11 rounded-2xl bg-[#E6F6EC] text-[#00853E] flex items-center justify-center mx-auto">
-              <Route className="w-5 h-5" />
-            </div>
+        {itinerary.length === 0 && !generating ? (
+          <div className="text-center py-10 px-5 bg-white rounded-3xl border border-dashed border-[#D4CFC3] space-y-3.5">
+            <PuppyMapIllustration className="w-28 h-24 mx-auto" />
             <div>
               <p className="font-bold text-sm text-[#181816]">
-                尚未產生旅遊行程
+                {places.length === 0 ? "先蒐集幾個地點吧！" : "準備好排行程了嗎？"}
               </p>
-              <p className="text-xs text-[#4E4B44] mt-1 leading-relaxed max-w-[34ch] mx-auto">
+              <p className="text-xs text-[#4E4B44] mt-1">
                 {places.length === 0
-                  ? "景點池還沒有地點，先匯入幾個想去的景點、餐廳或咖啡廳再開始排程。"
-                  : `景點池已有 ${places.length} 個地點，點擊下方按鈕即可依真實交通時間與公休日自動順路排程。`}
+                  ? "去景點池丟幾則 IG Reels，馬上幫你排路線"
+                  : `已收集 ${places.length} 個地點 · 自動算距離＋避公休`}
               </p>
             </div>
             {places.length === 0 ? (
               <button
                 type="button"
                 onClick={onSwitchToPool}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#181816] text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#181816] text-white text-xs font-bold cursor-pointer"
               >
-                前往景點池匯入地點
+                前往景點池
               </button>
             ) : (
               <button
                 type="button"
                 disabled={generating}
                 onClick={() => onGenerate(extraPrefs)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#00853E] hover:bg-[#006E33] text-white text-xs font-semibold shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#00853E] hover:bg-[#006E33] text-white text-xs font-bold shadow-[0_4px_12px_rgba(0,133,62,0.24)] cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                一鍵產生 {dayCount} 天順路行程
+                一鍵排 {dayCount} 天行程
               </button>
             )}
           </div>
         ) : (
           visibleDays.map((dayNum) => {
             const color = DAY_COLORS[(dayNum - 1) % DAY_COLORS.length];
-            const dateStr = getDateForTripDay(trip.start_date, dayNum);
+            const dateStr = shortDate(getDateForTripDay(trip.start_date, dayNum));
             const dow = getDayOfWeekForTripDay(trip.start_date, dayNum);
             const dayStops = itinerary
               .filter((i) => i.day_number === dayNum)
@@ -372,29 +416,37 @@ export default function ItineraryPanel({
               0
             );
             const totalWarnings = dayStops.reduce(
-              (acc, s) => acc + (Array.isArray(s.warnings) ? s.warnings.length : 0),
+              (acc, s) =>
+                acc + (Array.isArray(s.warnings) ? s.warnings.length : 0),
               0
             );
 
             return (
-              <div key={dayNum} className="space-y-2.5">
+              <div key={dayNum} className="space-y-2">
+                {/* Crisp Day Header with Highlight Pills */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      className="px-2 py-0.5 rounded-full text-[11px] font-extrabold text-white tabular-nums"
                       style={{ backgroundColor: color }}
-                    />
-                    <h3 className="font-bold text-sm text-[#1C1B18] tabular-nums">
-                      Day {dayNum} · {dateStr} ({DAY_OF_WEEK_LABELS[dow]})
-                    </h3>
+                    >
+                      Day {dayNum}
+                    </span>
+                    <span className="font-bold text-sm text-[#181816] tabular-nums">
+                      {dateStr} {DAY_OF_WEEK_LABELS[dow]}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] font-medium text-[#545049] tabular-nums">
-                    <span>{dayStops.length} 站</span>
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold tabular-nums">
+                    <span className="px-2 py-0.5 rounded-full bg-[#F3EFE8] text-[#4E4B44]">
+                      {dayStops.length} 站
+                    </span>
                     {totalTravelMins > 0 && (
-                      <span>· 移動 {totalTravelMins} 分</span>
+                      <span className="px-2 py-0.5 rounded-full bg-[#E6F6EC] text-[#006E33]">
+                        移動 {totalTravelMins} 分
+                      </span>
                     )}
                     {totalWarnings > 0 && (
-                      <span className="inline-flex items-center gap-0.5 text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full font-semibold">
+                      <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
                         <AlertTriangle className="w-3 h-3" />
                         {totalWarnings}
                       </span>
@@ -403,11 +455,11 @@ export default function ItineraryPanel({
                 </div>
 
                 {dayStops.length === 0 ? (
-                  <div className="p-4 rounded-xl bg-white border border-dashed border-[#E5E1D8] text-xs text-[#6B665D] text-center">
-                    這一天目前留空，可從下方景點池補進地點
+                  <div className="p-4 rounded-2xl bg-white border border-dashed border-[#E6E1D6] text-xs text-[#68645B] text-center">
+                    這天留白，可從下方補進地點
                   </div>
                 ) : (
-                  <div className="space-y-1.5">
+                  <div className="space-y-1">
                     {dayStops.map((item, idx) => {
                       const p = item.place;
                       if (!p) return null;
@@ -423,42 +475,47 @@ export default function ItineraryPanel({
 
                       return (
                         <div key={item.id}>
+                          {/* Compact Travel Leg Pill */}
                           {item.travel_mins_from_prev > 0 && (
-                            <div className="flex items-center gap-1.5 pl-4 py-1 text-[11px] text-[#545049] tabular-nums">
-                              <div className="w-px h-4 bg-[#D4CFC3] mr-1" />
-                              <TransportIcon className="w-3.5 h-3.5 text-[#00853E]" />
-                              <span>
-                                移動約 {item.travel_mins_from_prev} 分鐘
+                            <div className="flex items-center gap-2 pl-4 py-1">
+                              <div className="w-px h-3.5 bg-[#D4CFC3]" />
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3EFE8] text-[11px] font-semibold text-[#4E4B44] tabular-nums">
+                                <TransportIcon className="w-3 h-3 text-[#00853E]" />
+                                {item.travel_mins_from_prev} 分
                                 {item.travel_km_from_prev > 0
-                                  ? `（${item.travel_km_from_prev} km）`
+                                  ? ` · ${item.travel_km_from_prev} km`
                                   : ""}
                               </span>
                             </div>
                           )}
 
+                          {/* Scannable Stop Card */}
                           <article
                             onClick={() => onSelectPlace(p.id)}
                             className={`p-3.5 rounded-2xl bg-white border transition cursor-pointer ${
                               isSelected
-                                ? "border-[#00853E] shadow-[0_6px_20px_rgba(0,133,62,0.12)]"
+                                ? "border-[#00853E] shadow-[0_6px_18px_rgba(0,133,62,0.12)]"
                                 : "border-[#E6E1D6] hover:border-[#CFC9BC]"
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-start gap-2.5 min-w-0">
                                 <span
-                                  className="w-6 h-6 rounded-full text-white text-xs font-bold tabular-nums flex items-center justify-center shrink-0 mt-0.5 shadow-xs"
+                                  className="w-6 h-6 rounded-full text-white text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0 mt-0.5"
                                   style={{ backgroundColor: color }}
                                 >
                                   {idx + 1}
                                 </span>
-                                <div className="min-w-0">
+
+                                <div className="min-w-0 space-y-1">
+                                  {/* Highlighted Key Row: Time + Category + Must-Go */}
                                   <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="font-mono tabular-nums text-xs font-bold text-[#1C1B18]">
-                                      {item.start_time} – {item.end_time}
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F3EFE8] font-mono tabular-nums text-[11px] font-bold text-[#181816]">
+                                      <Clock className="w-3 h-3 text-[#4E4B44]" />
+                                      {item.start_time}–{item.end_time}
                                     </span>
                                     <span
-                                      className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                                      className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full"
                                       style={{
                                         backgroundColor: meta.bg,
                                         color: meta.color,
@@ -466,13 +523,24 @@ export default function ItineraryPanel({
                                     >
                                       <CategoryIcon
                                         category={p.category}
-                                        className="w-2.5 h-2.5"
+                                        className="w-3 h-3"
                                       />
                                       {meta.label}
                                     </span>
+                                    {p.must_go && (
+                                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#FFF2D6] text-[#9A5300] text-[10px] font-bold">
+                                        <Star
+                                          className="w-2.5 h-2.5"
+                                          fill="currentColor"
+                                        />
+                                        必去
+                                      </span>
+                                    )}
                                   </div>
-                                  <div className="flex items-center gap-2 mt-0.5">
-                                    <span className="font-bold text-sm text-[#1C1B18]">
+
+                                  {/* Venue Name + Quick Navigation Pill */}
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-bold text-[15px] text-[#181816] leading-snug">
                                       {p.name}
                                     </span>
                                     <a
@@ -480,21 +548,23 @@ export default function ItineraryPanel({
                                       target="_blank"
                                       rel="noreferrer"
                                       onClick={(e) => e.stopPropagation()}
-                                      title="在 Google Maps 開啟導航"
-                                      className="text-[#00853E] hover:text-[#006E33]"
+                                      className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#E6F6EC] hover:bg-[#D2F0DE] text-[#006E33] text-[11px] font-bold transition"
                                     >
-                                      <ExternalLink className="w-3 h-3" />
+                                      <Navigation className="w-2.5 h-2.5" />
+                                      導航
                                     </a>
                                   </div>
+
+                                  {/* Concise AI Rationale */}
                                   {item.ai_note && (
-                                    <p className="text-xs text-[#545049] mt-1 leading-relaxed">
+                                    <p className="text-xs text-[#4E4B44] leading-snug">
                                       {item.ai_note}
                                     </p>
                                   )}
                                 </div>
                               </div>
 
-                              {/* Reorder Controls */}
+                              {/* Compact Reorder Controls */}
                               <div
                                 className="flex items-center gap-1 shrink-0"
                                 onClick={(e) => e.stopPropagation()}
@@ -505,7 +575,7 @@ export default function ItineraryPanel({
                                   aria-label="往上移"
                                   disabled={idx === 0 || reordering}
                                   onClick={() => moveStop(item, -1)}
-                                  className="p-1.5 rounded-lg border border-[#E5E1D8] disabled:opacity-30 hover:bg-[#F4F1EA] transition cursor-pointer"
+                                  className="p-1.5 rounded-lg border border-[#E6E1D6] disabled:opacity-25 hover:bg-[#F3EFE8] transition cursor-pointer"
                                 >
                                   <ArrowUp className="w-3 h-3" />
                                 </button>
@@ -517,20 +587,20 @@ export default function ItineraryPanel({
                                     idx === dayStops.length - 1 || reordering
                                   }
                                   onClick={() => moveStop(item, 1)}
-                                  className="p-1.5 rounded-lg border border-[#E5E1D8] disabled:opacity-30 hover:bg-[#F4F1EA] transition cursor-pointer"
+                                  className="p-1.5 rounded-lg border border-[#E6E1D6] disabled:opacity-25 hover:bg-[#F3EFE8] transition cursor-pointer"
                                 >
                                   <ArrowDown className="w-3 h-3" />
                                 </button>
                                 {dayCount > 1 && (
                                   <select
-                                    title="移到其他天"
+                                    title="換天"
                                     aria-label="移到其他天"
                                     disabled={reordering}
                                     value={item.day_number}
                                     onChange={(e) =>
                                       moveStopToDay(item, Number(e.target.value))
                                     }
-                                    className="px-1.5 py-1 rounded-lg border border-[#E5E1D8] bg-[#FAF9F5] text-[11px] font-semibold tabular-nums"
+                                    className="px-1.5 py-1 rounded-lg border border-[#E6E1D6] bg-[#FAF8F4] text-[11px] font-bold tabular-nums"
                                   >
                                     {daysArray.map((d) => (
                                       <option key={d} value={d}>
@@ -545,23 +615,26 @@ export default function ItineraryPanel({
                                   aria-label="移回景點池"
                                   disabled={reordering}
                                   onClick={() => removeStop(p.id)}
-                                  className="p-1.5 rounded-lg text-[#6B665D] hover:text-red-600 transition cursor-pointer"
+                                  className="p-1.5 rounded-lg text-[#68645B] hover:text-red-600 transition cursor-pointer"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </div>
 
-                            {/* Live Conflict Warnings */}
+                            {/* Highlighted Conflict Warnings */}
                             {warnings.length > 0 && (
                               <div className="mt-2.5 space-y-1">
                                 {warnings.map((w, wi) => (
                                   <div
                                     key={wi}
-                                    className="flex items-start gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-medium"
+                                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px]"
                                   >
-                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600" />
-                                    <span>{w.message}</span>
+                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                                    <span className="font-bold shrink-0">
+                                      {WARNING_BADGE[w.code] || "提醒"}
+                                    </span>
+                                    <span className="truncate">{w.message}</span>
                                   </div>
                                 ))}
                               </div>
@@ -579,9 +652,9 @@ export default function ItineraryPanel({
                     <select
                       value={addingPlaceId}
                       onChange={(e) => setAddingPlaceId(e.target.value)}
-                      className="flex-1 px-3 py-2 rounded-xl border border-[#E5E1D8] bg-white text-xs text-[#1C1B18]"
+                      className="flex-1 px-3 py-2 rounded-xl border border-[#E6E1D6] bg-white text-xs text-[#181816]"
                     >
-                      <option value="">從景點池補進 Day {dayNum}...</option>
+                      <option value="">＋ 補進 Day {dayNum}...</option>
                       {unscheduledPlaces.map((up) => (
                         <option key={up.id} value={up.id}>
                           {up.name}（{CATEGORY_META[up.category].label}）
@@ -592,7 +665,7 @@ export default function ItineraryPanel({
                       type="button"
                       disabled={!addingPlaceId || reordering}
                       onClick={() => addStopToDay(dayNum)}
-                      className="px-3.5 py-2 rounded-xl bg-[#00853E] hover:bg-[#006E33] disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl bg-[#00853E] hover:bg-[#006E33] disabled:opacity-40 text-white text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       加入

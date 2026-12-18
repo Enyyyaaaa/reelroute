@@ -24,6 +24,7 @@ import PlacePoolPanel from "@/components/PlacePoolPanel";
 import ItineraryPanel from "@/components/ItineraryPanel";
 import QuickImportModal from "@/components/QuickImportModal";
 import IntegrationModal from "@/components/IntegrationModal";
+import { LineDogMark } from "@/components/RollingDogScene";
 
 const TravelMap = dynamic(() => import("@/components/TravelMap"), {
   ssr: false,
@@ -299,10 +300,11 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
           <Link
             href="/"
             aria-label="返回首頁"
-            className="p-2 rounded-xl hover:bg-[#F3EFE8] text-[#4E4B44] transition"
+            className="flex items-center gap-1.5 pr-1 rounded-xl hover:opacity-85 transition"
             title="回首頁"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 text-[#4E4B44]" />
+            <LineDogMark size={28} />
           </Link>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -312,7 +314,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
               <button
                 type="button"
                 onClick={copyRoomInvite}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FFF0E8] hover:bg-[#FFE3D3] font-mono tabular-nums text-xs font-bold text-[#C83E20] transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFF0E8] hover:bg-[#FFE3D3] font-mono tabular-nums text-xs font-bold text-[#C83E20] transition cursor-pointer"
                 title="點擊複製房間邀請碼與連結"
               >
                 {trip.room_code}
@@ -323,13 +325,14 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 )}
               </button>
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#4E4B44] tabular-nums">
-              <span className="inline-flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#4E4B44] tabular-nums">
+              <span className="inline-flex items-center gap-1 font-medium">
                 <MapPin className="w-3 h-3 text-[#00853E]" />
-                {trip.destination} · {trip.start_date} ~ {trip.end_date}
+                {trip.destination} · {trip.start_date.slice(5).replace("-", "/")}–
+                {trip.end_date.slice(5).replace("-", "/")}
               </span>
-              <span className="hidden md:inline-flex items-center gap-1">
-                <Users className="w-3 h-3 text-[#68645B]" />
+              <span className="hidden md:inline-flex items-center gap-1 text-[#68645B]">
+                <Users className="w-3 h-3" />
                 {members.map((m) => m.nickname).join("、") || nickname}
               </span>
             </div>
@@ -337,7 +340,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Inline editable nickname chip for shared-link collaborators */}
+          {/* Inline editable nickname chip */}
           {editingNick ? (
             <form onSubmit={saveNickname} className="flex items-center gap-1">
               <input
@@ -347,7 +350,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 onChange={(e) => setNickDraft(e.target.value)}
                 onBlur={() => setEditingNick(false)}
                 placeholder="輸入暱稱"
-                className="w-24 px-2.5 py-1.5 rounded-xl border border-[#00853E] bg-white text-xs text-[#181816]"
+                className="w-24 px-2.5 py-1.5 rounded-full border border-[#00853E] bg-white text-xs text-[#181816]"
               />
             </form>
           ) : (
@@ -358,7 +361,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 setEditingNick(true);
               }}
               title="點擊更改你的顯示暱稱"
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#E6E1D6] hover:bg-[#F3EFE8] text-xs font-medium text-[#4E4B44] transition cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E6E1D6] hover:bg-[#F3EFE8] text-xs font-semibold text-[#4E4B44] transition cursor-pointer"
             >
               <UserRound className="w-3.5 h-3.5 text-[#00853E]" />
               {nickname}
@@ -371,29 +374,29 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
             disabled={refreshing}
             title="同步最新資料"
             aria-label="同步最新資料"
-            className="p-2 rounded-xl border border-[#E6E1D6] hover:bg-[#F3EFE8] text-[#4E4B44] transition cursor-pointer"
+            className="p-2 rounded-full border border-[#E6E1D6] hover:bg-[#F3EFE8] text-[#4E4B44] transition cursor-pointer"
           >
             <RefreshCw
-              className={`w-4 h-4 ${refreshing ? "animate-spin text-[#00853E]" : ""}`}
+              className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#00853E]" : ""}`}
             />
           </button>
 
           <button
             type="button"
             onClick={() => setShowIntegration(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#F4C4D8] bg-[#FDF0F6] hover:bg-[#FCE3EE] text-[#9E2659] text-xs font-semibold transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-[#F4C4D8] bg-[#FDF0F6] hover:bg-[#FCE3EE] text-[#9E2659] text-xs font-bold transition cursor-pointer"
           >
             <Instagram className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">IG Bot / Muse</span>
+            <span className="hidden sm:inline">IG / Muse</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowImport(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00853E] hover:bg-[#006E33] text-white text-xs font-semibold shadow-[0_2px_8px_rgba(0,133,62,0.22)] transition cursor-pointer"
+            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-[#00853E] hover:bg-[#006E33] text-white text-xs font-bold shadow-[0_2px_8px_rgba(0,133,62,0.22)] transition cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            匯入地點
+            匯入
           </button>
         </div>
       </header>
