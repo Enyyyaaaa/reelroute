@@ -6,6 +6,7 @@ import {
   getTripDayCount,
   isLikelyDuplicatePlace,
   isPlaceClosedOnDay,
+  mergeLockedAndUnlockedDayStops,
   parseOpeningWindows,
   parseTimeToMinutes,
   validateScheduledItem,
@@ -171,4 +172,51 @@ test("parsePlaceSummary handles structured pipe tags and newline bullets cleanly
     "燒麻糬 $20/顆，Q彈綿密",
     "裹滿香濃花生粉與芝麻粉",
   ]);
+});
+
+test("mergeLockedAndUnlockedDayStops preserves locked reservation times verbatim and slots unlocked stops around them", () => {
+  const merged = mergeLockedAndUnlockedDayStops({
+    dailyStartTime: "09:30",
+    lockedStops: [
+      {
+        place_id: "dinner-booked",
+        start_time: "18:00",
+        end_time: "19:30",
+        ai_note: "已預約晚餐",
+      },
+    ],
+    unlockedStops: [
+      {
+        place_id: "morning-cafe",
+        preferred_start_time: "10:00",
+        duration_mins: 60,
+        ai_note: "早茶",
+      },
+      {
+        // Even if AI tried to put an unlocked stop overlapping 18:00, it must move after 19:30!
+        place_id: "night-bar",
+        preferred_start_time: "17:45",
+        duration_mins: 60,
+        ai_note: "夜間續攤",
+      },
+      {
+        // Even if AI duplicated the locked place, it must be deduplicated
+        place_id: "dinner-booked",
+        preferred_start_time: "12:00",
+        duration_mins: 90,
+        ai_note: "AI 誤移",
+      },
+    ],
+    getTravelMins: () => 15,
+  });
+
+  assert.equal(merged.length, 3);
+  assert.equal(merged[0].place_id, "morning-cafe");
+  assert.equal(merged[0].is_locked, false);
+  assert.equal(merged[1].place_id, "dinner-booked");
+  assert.equal(merged[1].is_locked, true);
+  assert.equal(merged[1].start_time, "18:00");
+  assert.equal(merged[1].end_time, "19:30");
+  assert.equal(merged[2].place_id, "night-bar");
+  assert.equal(merged[2].start_time, "19:45");
 });

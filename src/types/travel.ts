@@ -77,7 +77,12 @@ export interface Place {
 }
 
 export interface ScheduleWarning {
-  code: "closed_on_day" | "outside_hours" | "exceeds_day_end" | "unlocated";
+  code:
+    | "closed_on_day"
+    | "outside_hours"
+    | "exceeds_day_end"
+    | "unlocated"
+    | "overlap_locked";
   message: string;
 }
 
@@ -93,6 +98,7 @@ export interface ItineraryItem {
   travel_km_from_prev: number;
   ai_note: string;
   warnings: ScheduleWarning[];
+  is_locked?: boolean;
   created_at?: string;
   place?: Place;
 }

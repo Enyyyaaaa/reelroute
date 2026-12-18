@@ -21,7 +21,9 @@ import {
 } from "lucide-react";
 import type { Trip, TripFullPayload } from "@/types/travel";
 import PlacePoolPanel from "@/components/PlacePoolPanel";
-import ItineraryPanel from "@/components/ItineraryPanel";
+import ItineraryPanel, {
+  type ReorderItemPayload,
+} from "@/components/ItineraryPanel";
 import QuickImportModal from "@/components/QuickImportModal";
 import IntegrationModal from "@/components/IntegrationModal";
 import { LineDogMark } from "@/components/RollingDogScene";
@@ -202,7 +204,11 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
       setOverallTip(json.overall_tip || null);
       setActiveDay("all");
       await fetchTrip();
-      showToast("AI 智慧動線行程規劃完成");
+      showToast(
+        json.locked_preserved > 0
+          ? `AI 排程完成，已固定保留 ${json.locked_preserved} 筆鎖定預約`
+          : "AI 智慧動線行程規劃完成"
+      );
     } catch {
       showToast("排程請求發生錯誤");
     } finally {
@@ -211,12 +217,8 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
   }
 
   async function handleReorder(
-    nextItems: Array<{
-      place_id: string;
-      day_number: number;
-      sort_order: number;
-      ai_note?: string;
-    }>
+    nextItems: ReorderItemPayload[],
+    toastMessage?: string
   ) {
     setReordering(true);
     try {
@@ -225,9 +227,12 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ items: nextItems }),
       });
+      const json = await res.json().catch(() => ({}));
       if (res.ok) {
         await fetchTrip();
-        showToast("已重新計算動線時間與營業衝突檢查");
+        showToast(toastMessage || "已重新計算動線時間與營業衝突檢查");
+      } else {
+        showToast(json.error || "儲存變更失敗，請稍後再試");
       }
     } finally {
       setReordering(false);

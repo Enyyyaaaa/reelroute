@@ -92,6 +92,7 @@ create table if not exists public.itinerary_items (
   travel_km_from_prev double precision not null default 0,
   ai_note text not null default '',
   warnings jsonb not null default '[]'::jsonb,
+  is_locked boolean not null default false,
   created_at timestamptz not null default now()
 );
 

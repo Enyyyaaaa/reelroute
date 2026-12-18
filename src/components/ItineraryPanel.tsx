@@ -6,9 +6,12 @@ import {
   ArrowDown,
   ArrowUp,
   Car,
+  Check,
   Clock,
   Footprints,
   Loader2,
+  Lock,
+  LockOpen,
   Navigation,
   Plus,
   SlidersHorizontal,
@@ -39,11 +42,22 @@ const WARNING_BADGE: Record<ScheduleWarning["code"], string> = {
   outside_hours: "非營業時間",
   exceeds_day_end: "超出時間",
   unlocated: "尚未定位",
+  overlap_locked: "預約撞期",
 };
 
 function shortDate(iso: string): string {
   const parts = iso.split("-");
   return parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : iso;
+}
+
+export interface ReorderItemPayload {
+  place_id: string;
+  day_number: number;
+  sort_order: number;
+  ai_note?: string;
+  is_locked?: boolean;
+  start_time?: string;
+  end_time?: string;
 }
 
 interface ItineraryPanelProps {
@@ -60,12 +74,8 @@ interface ItineraryPanelProps {
   onGenerate: (extraPreferences: string) => Promise<void>;
   onUpdateTripSettings: (patch: Partial<Trip>) => Promise<void>;
   onReorder: (
-    nextItems: Array<{
-      place_id: string;
-      day_number: number;
-      sort_order: number;
-      ai_note?: string;
-    }>
+    nextItems: ReorderItemPayload[],
+    toastMessage?: string
   ) => Promise<void>;
   onSwitchToPool: () => void;
 }
@@ -89,21 +99,64 @@ export default function ItineraryPanel({
   const [extraPrefs, setExtraPrefs] = useState("");
   const [showPrefs, setShowPrefs] = useState(false);
   const [addingPlaceId, setAddingPlaceId] = useState("");
+  const [editingTimeId, setEditingTimeId] = useState<string | null>(null);
+  const [draftStart, setDraftStart] = useState("");
+  const [draftEnd, setDraftEnd] = useState("");
 
   const dayCount = getTripDayCount(trip.start_date, trip.end_date);
   const daysArray = Array.from({ length: dayCount }, (_, i) => i + 1);
+  const lockedCount = itinerary.filter((i) => i.is_locked).length;
 
   const scheduledPlaceIds = new Set(itinerary.map((i) => i.place_id));
   const unscheduledPlaces = places.filter((p) => !scheduledPlaceIds.has(p.id));
   const visibleDays = activeDay === "all" ? daysArray : [activeDay];
 
-  function toPayload(list: ItineraryItem[]) {
+  function toPayload(list: ItineraryItem[]): ReorderItemPayload[] {
     return list.map((it) => ({
       place_id: it.place_id,
       day_number: it.day_number,
       sort_order: it.sort_order,
       ai_note: it.ai_note,
+      is_locked: Boolean(it.is_locked),
+      start_time: it.start_time,
+      end_time: it.end_time,
     }));
+  }
+
+  async function toggleLock(item: ItineraryItem) {
+    if (reordering) return;
+    const nextLocked = !item.is_locked;
+    const updated = itinerary.map((it) =>
+      it.id === item.id ? { ...it, is_locked: nextLocked } : it
+    );
+    if (!nextLocked && editingTimeId === item.id) {
+      setEditingTimeId(null);
+    }
+    await onReorder(
+      toPayload(updated),
+      nextLocked
+        ? `已鎖定「${item.place?.name || "此地點"}」(${item.start_time}–${item.end_time})，AI 重排時會固定不動`
+        : `已解除「${item.place?.name || "此地點"}」的時段鎖定`
+    );
+  }
+
+  async function saveLockedTime(item: ItineraryItem) {
+    if (reordering || !draftStart || !draftEnd) return;
+    const updated = itinerary.map((it) =>
+      it.id === item.id
+        ? {
+            ...it,
+            is_locked: true,
+            start_time: draftStart,
+            end_time: draftEnd,
+          }
+        : it
+    );
+    setEditingTimeId(null);
+    await onReorder(
+      toPayload(updated),
+      `已鎖定預約時段 ${draftStart}–${draftEnd}`
+    );
   }
 
   async function moveStop(item: ItineraryItem, direction: -1 | 1) {
@@ -185,24 +238,35 @@ export default function ItineraryPanel({
             <TransportIcon className="w-3.5 h-3.5 text-[#00853E]" />
           </button>
 
-          <button
-            type="button"
-            disabled={generating || places.length === 0}
-            onClick={() => onGenerate(extraPrefs)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#00853E] hover:bg-[#006E33] disabled:opacity-50 text-white text-xs font-bold shadow-[0_4px_12px_rgba(0,133,62,0.24)] cursor-pointer transition"
-          >
-            {generating ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                排程中...
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-3.5 h-3.5" />
-                {itinerary.length > 0 ? "重新 AI 排程" : "AI 一鍵排程"}
-              </>
+          <div className="flex items-center gap-2">
+            {lockedCount > 0 && (
+              <span
+                title="重新 AI 排程時會固定保留這些預約時段"
+                className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#FFF2D6] border border-[#F5D38E] text-[#8F4D00] text-[11px] font-bold tabular-nums"
+              >
+                <Lock className="w-3 h-3" />
+                {lockedCount} 已鎖定
+              </span>
             )}
-          </button>
+            <button
+              type="button"
+              disabled={generating || places.length === 0}
+              onClick={() => onGenerate(extraPrefs)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#00853E] hover:bg-[#006E33] disabled:opacity-50 text-white text-xs font-bold shadow-[0_4px_12px_rgba(0,133,62,0.24)] cursor-pointer transition"
+            >
+              {generating ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  排程中...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {itinerary.length > 0 ? "重新 AI 排程" : "AI 一鍵排程"}
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Visual Pill Settings Drawer (less stiff than dropdowns) */}
@@ -492,10 +556,14 @@ export default function ItineraryPanel({
                           {/* Scannable Stop Card */}
                           <article
                             onClick={() => onSelectPlace(p.id)}
-                            className={`p-3.5 rounded-2xl bg-white border transition cursor-pointer ${
-                              isSelected
-                                ? "border-[#00853E] shadow-[0_6px_18px_rgba(0,133,62,0.12)]"
-                                : "border-[#E6E1D6] hover:border-[#CFC9BC]"
+                            className={`p-3.5 rounded-2xl border transition cursor-pointer ${
+                              item.is_locked
+                                ? isSelected
+                                  ? "bg-[#FFFDF7] border-[#D98218] shadow-[0_6px_18px_rgba(240,160,54,0.2)]"
+                                  : "bg-[#FFFDF7] border-[#F0A036]"
+                                : isSelected
+                                  ? "bg-white border-[#00853E] shadow-[0_6px_18px_rgba(0,133,62,0.12)]"
+                                  : "bg-white border-[#E6E1D6] hover:border-[#CFC9BC]"
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
@@ -508,12 +576,60 @@ export default function ItineraryPanel({
                                 </span>
 
                                 <div className="min-w-0 space-y-1">
-                                  {/* Highlighted Key Row: Time + Category + Must-Go */}
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F3EFE8] font-mono tabular-nums text-[11px] font-bold text-[#181816]">
-                                      <Clock className="w-3 h-3 text-[#4E4B44]" />
-                                      {item.start_time}–{item.end_time}
-                                    </span>
+                                  {/* Highlighted Key Row: Time (editable when locked) + Category + Must-Go */}
+                                  <div
+                                    className="flex flex-wrap items-center gap-1.5"
+                                    onClick={(e) => {
+                                      if (editingTimeId === item.id) e.stopPropagation();
+                                    }}
+                                  >
+                                    {editingTimeId === item.id ? (
+                                      <div
+                                        className="inline-flex items-center gap-1 bg-[#FFF2D6] border border-[#F0A036] px-1.5 py-0.5 rounded-lg"
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        <input
+                                          type="time"
+                                          value={draftStart}
+                                          onChange={(e) => setDraftStart(e.target.value)}
+                                          className="bg-white border border-[#E6E1D6] rounded px-1 py-0.5 text-[11px] font-mono tabular-nums"
+                                        />
+                                        <span className="text-[11px] text-[#8F4D00]">–</span>
+                                        <input
+                                          type="time"
+                                          value={draftEnd}
+                                          onChange={(e) => setDraftEnd(e.target.value)}
+                                          className="bg-white border border-[#E6E1D6] rounded px-1 py-0.5 text-[11px] font-mono tabular-nums"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => saveLockedTime(item)}
+                                          aria-label="套用預約時間"
+                                          className="p-1 rounded bg-[#00853E] text-white cursor-pointer"
+                                        >
+                                          <Check className="w-3 h-3" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setDraftStart(item.start_time);
+                                          setDraftEnd(item.end_time);
+                                          setEditingTimeId(item.id);
+                                        }}
+                                        title="點擊修改並鎖定預約時間"
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono tabular-nums text-[11px] font-bold transition cursor-pointer ${
+                                          item.is_locked
+                                            ? "bg-[#FFF2D6] text-[#8F4D00] border border-[#F5D38E] hover:bg-[#FFE6B3]"
+                                            : "bg-[#F3EFE8] text-[#181816] hover:bg-[#E6E1D6]"
+                                        }`}
+                                      >
+                                        <Clock className="w-3 h-3" />
+                                        {item.start_time}–{item.end_time}
+                                      </button>
+                                    )}
                                     <span
                                       className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full"
                                       style={{
@@ -564,11 +680,39 @@ export default function ItineraryPanel({
                                 </div>
                               </div>
 
-                              {/* Compact Reorder Controls */}
+                              {/* Lock Toggle + Compact Reorder Controls */}
                               <div
                                 className="flex items-center gap-1 shrink-0"
                                 onClick={(e) => e.stopPropagation()}
                               >
+                                <button
+                                  type="button"
+                                  title={
+                                    item.is_locked
+                                      ? "點擊解除鎖定（目前重新 AI 排程時會固定此時段）"
+                                      : "鎖定此時段（預約餐廳／固定活動，AI 重排不會移動）"
+                                  }
+                                  aria-label={
+                                    item.is_locked ? "解除鎖定時段" : "鎖定時段"
+                                  }
+                                  aria-pressed={Boolean(item.is_locked)}
+                                  disabled={reordering}
+                                  onClick={() => toggleLock(item)}
+                                  className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-bold transition cursor-pointer ${
+                                    item.is_locked
+                                      ? "bg-[#FFF2D6] border-[#F0A036] text-[#8F4D00] hover:bg-[#FFE6B3]"
+                                      : "border-[#E6E1D6] text-[#68645B] hover:border-[#F0A036] hover:text-[#8F4D00]"
+                                  }`}
+                                >
+                                  {item.is_locked ? (
+                                    <>
+                                      <Lock className="w-3 h-3" />
+                                      <span>已鎖</span>
+                                    </>
+                                  ) : (
+                                    <LockOpen className="w-3 h-3" />
+                                  )}
+                                </button>
                                 <button
                                   type="button"
                                   title="往上移"
@@ -611,11 +755,15 @@ export default function ItineraryPanel({
                                 )}
                                 <button
                                   type="button"
-                                  title="移回景點池"
+                                  title={
+                                    item.is_locked
+                                      ? "請先解除鎖定再移除"
+                                      : "移回景點池"
+                                  }
                                   aria-label="移回景點池"
-                                  disabled={reordering}
+                                  disabled={reordering || Boolean(item.is_locked)}
                                   onClick={() => removeStop(p.id)}
-                                  className="p-1.5 rounded-lg text-[#68645B] hover:text-red-600 transition cursor-pointer"
+                                  className="p-1.5 rounded-lg text-[#68645B] disabled:opacity-25 hover:text-red-600 transition cursor-pointer"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>

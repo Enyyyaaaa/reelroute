@@ -266,19 +266,29 @@ export interface GeneratedDayPlan {
   stops: GeneratedDayStop[];
 }
 
+export interface LockedStopConstraint {
+  place_id: string;
+  place_name: string;
+  day_number: number;
+  start_time: string;
+  end_time: string;
+}
+
 /**
  * Hybrid AI itinerary planner: receives real OSRM travel times, closed days per date,
- * must-go flags, and pace preferences, then outputs a geographically coherent day-by-day plan.
+ * locked user reservations, must-go flags, and pace preferences, then outputs a geographically coherent plan.
  */
 export async function generateItineraryWithGemini(params: {
   trip: Trip;
   places: Place[];
   distanceMatrix: DistanceMatrix;
   extraPreferences?: string;
+  lockedStops?: LockedStopConstraint[];
 }): Promise<{ days: GeneratedDayPlan[]; overall_tip: string }> {
   const ai = getGeminiClient();
   const model = getModelName();
-  const { trip, places, distanceMatrix, extraPreferences } = params;
+  const { trip, places, distanceMatrix, extraPreferences, lockedStops = [] } =
+    params;
 
   const dayCount = getTripDayCount(trip.start_date, trip.end_date);
 
@@ -347,6 +357,14 @@ export async function generateItineraryWithGemini(params: {
 ## 每日日期與不可排入之公休地點（硬性規則）
 ${JSON.stringify(calendarInfo, null, 2)}
 
+${
+  lockedStops.length > 0
+    ? `## 已鎖定預約時段（最高優先・絕不可移動！）
+以下地點已被使用者鎖定在固定天數與時段（例如已訂位餐廳或固定活動），**請以它們為當日動線錨點**，將鄰近的未鎖定地點順路排在它們的前後空檔，並預留交通時間；**絕對不可更改已鎖定地點的 day_number / start_time / end_time，也不可重複排入其他天**：
+${JSON.stringify(lockedStops, null, 2)}
+`
+    : ""
+}
 ## 候選地點清單
 ${JSON.stringify(placeSummaries, null, 2)}
 

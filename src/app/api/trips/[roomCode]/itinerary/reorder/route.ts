@@ -7,17 +7,21 @@ import {
   parseTimeToMinutes,
   validateScheduledItem,
 } from "@/lib/schedule-validator";
-import type { Place, Trip } from "@/types/travel";
+import type { ItineraryItem, Place, ScheduleWarning, Trip } from "@/types/travel";
 
 interface ReorderStopInput {
   place_id: string;
   day_number: number;
   sort_order: number;
   ai_note?: string;
+  is_locked?: boolean;
+  start_time?: string;
+  end_time?: string;
 }
 
 /**
- * Re-save manually edited itinerary order, recompute real travel times & live conflict warnings.
+ * Re-save manually edited / locked itinerary order, preserving locked reservation times verbatim
+ * while recomputing real travel legs and live conflict warnings.
  */
 export async function PATCH(
   request: NextRequest,
@@ -70,7 +74,6 @@ export async function PATCH(
 
     const matrix = await computeDistanceMatrix(geoPoints, trip.transport_mode);
 
-    // Group items by day_number and recompute timeline
     const byDay = new Map<number, ReorderStopInput[]>();
     for (const item of body.items) {
       if (!placeById.has(item.place_id)) continue;
@@ -88,7 +91,8 @@ export async function PATCH(
       travel_mins_from_prev: number;
       travel_km_from_prev: number;
       ai_note: string;
-      warnings: ReturnType<typeof validateScheduledItem>;
+      warnings: ScheduleWarning[];
+      is_locked: boolean;
     }> = [];
 
     const sortedDays = Array.from(byDay.keys()).sort((a, b) => a - b);
@@ -111,19 +115,50 @@ export async function PATCH(
               ? { minutes: 0, km: 0 }
               : { minutes: 15, km: 2.0 };
 
-        const startMins =
-          idx === 0 && prevId !== "__hotel__" ? cursorMins : cursorMins + leg.minutes;
-        const endMins = startMins + (place.stay_duration_mins || 90);
-        const startStr = formatMinutesToTime(startMins);
-        const endStr = formatMinutesToTime(endMins);
+        const isLocked = Boolean(entry.is_locked);
+        let startStr: string;
+        let endStr: string;
+        let startMins: number;
+        let endMins: number;
+        const extraWarnings: ScheduleWarning[] = [];
 
-        const warnings = validateScheduledItem({
-          place,
-          dayOfWeek: dow,
-          startTime: startStr,
-          endTime: endStr,
-          dailyEndTime: trip.daily_end_time,
-        });
+        if (isLocked && entry.start_time && entry.end_time) {
+          const parsedStart = parseTimeToMinutes(entry.start_time);
+          const parsedEnd = parseTimeToMinutes(entry.end_time);
+          startMins = parsedStart ?? cursorMins;
+          endMins =
+            parsedEnd !== null && parsedEnd > startMins
+              ? parsedEnd
+              : startMins + (place.stay_duration_mins || 90);
+          startStr = formatMinutesToTime(startMins);
+          endStr = formatMinutesToTime(endMins);
+
+          if (idx > 0 && cursorMins + leg.minutes > startMins) {
+            extraWarnings.push({
+              code: "overlap_locked",
+              message: `前一站結束加交通 (${formatMinutesToTime(cursorMins + leg.minutes)}) 可能趕不上此鎖定時段 (${startStr})`,
+            });
+          }
+        } else {
+          startMins =
+            idx === 0 && prevId !== "__hotel__"
+              ? cursorMins
+              : cursorMins + leg.minutes;
+          endMins = startMins + (place.stay_duration_mins || 90);
+          startStr = formatMinutesToTime(startMins);
+          endStr = formatMinutesToTime(endMins);
+        }
+
+        const warnings = [
+          ...extraWarnings,
+          ...validateScheduledItem({
+            place,
+            dayOfWeek: dow,
+            startTime: startStr,
+            endTime: endStr,
+            dailyEndTime: trip.daily_end_time,
+          }),
+        ];
 
         rowsToInsert.push({
           trip_id: trip.id,
@@ -132,10 +167,12 @@ export async function PATCH(
           sort_order: idx,
           start_time: startStr,
           end_time: endStr,
-          travel_mins_from_prev: idx === 0 && prevId !== "__hotel__" ? 0 : leg.minutes,
+          travel_mins_from_prev:
+            idx === 0 && prevId !== "__hotel__" ? 0 : leg.minutes,
           travel_km_from_prev: idx === 0 && prevId !== "__hotel__" ? 0 : leg.km,
           ai_note: entry.ai_note || "",
           warnings,
+          is_locked: isLocked,
         });
 
         prevId = place.id;
@@ -145,7 +182,7 @@ export async function PATCH(
 
     await supabase.from("itinerary_items").delete().eq("trip_id", trip.id);
 
-    let insertedItems = [];
+    let insertedItems: ItineraryItem[] = [];
     if (rowsToInsert.length > 0) {
       const { data: inserted, error } = await supabase
         .from("itinerary_items")
@@ -153,15 +190,26 @@ export async function PATCH(
         .select("*")
         .order("day_number", { ascending: true })
         .order("sort_order", { ascending: true });
+
       if (error) {
+        if (error.message.includes("is_locked")) {
+          return NextResponse.json(
+            {
+              error:
+                "資料庫尚未新增 is_locked 欄位，請至 Supabase SQL Editor 執行：alter table public.itinerary_items add column if not exists is_locked boolean not null default false;",
+            },
+            { status: 500 }
+          );
+        }
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
-      insertedItems = inserted || [];
+      insertedItems = (inserted || []) as ItineraryItem[];
     }
 
     return NextResponse.json({
       itinerary: insertedItems.map((it) => ({
         ...it,
+        is_locked: Boolean(it.is_locked),
         place: placeById.get(it.place_id),
       })),
     });

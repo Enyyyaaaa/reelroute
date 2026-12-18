@@ -220,3 +220,196 @@ export function generateRoomCode(): string {
   }
   return code;
 }
+
+export interface LockedDayAnchor {
+  place_id: string;
+  start_time: string;
+  end_time: string;
+  ai_note: string;
+}
+
+export interface UnlockedDayCandidate {
+  place_id: string;
+  preferred_start_time?: string;
+  duration_mins: number;
+  ai_note: string;
+}
+
+export interface MergedDayStop {
+  place_id: string;
+  start_time: string;
+  end_time: string;
+  ai_note: string;
+  is_locked: boolean;
+}
+
+/**
+ * Deterministically merge locked reservation anchors with unlocked stops for one day.
+ * Guarantees locked stops NEVER change their start_time or end_time, while unlocked stops
+ * slot cleanly before, between, or after them without overlapping.
+ */
+export function mergeLockedAndUnlockedDayStops(params: {
+  dailyStartTime: string;
+  lockedStops: LockedDayAnchor[];
+  unlockedStops: UnlockedDayCandidate[];
+  getTravelMins: (fromPlaceId: string | null, toPlaceId: string) => number;
+}): MergedDayStop[] {
+  const { dailyStartTime, lockedStops, unlockedStops, getTravelMins } = params;
+  const dayStartMins = parseTimeToMinutes(dailyStartTime) ?? 570;
+
+  const sortedLocked = [...lockedStops]
+    .map((s) => {
+      const startMins = parseTimeToMinutes(s.start_time) ?? dayStartMins;
+      const endMins = Math.max(
+        startMins + 15,
+        parseTimeToMinutes(s.end_time) ?? startMins + 90
+      );
+      return { ...s, startMins, endMins };
+    })
+    .sort((a, b) => a.startMins - b.startMins);
+
+  const lockedIds = new Set(sortedLocked.map((s) => s.place_id));
+  const queue = unlockedStops.filter((u) => !lockedIds.has(u.place_id));
+
+  // Build free intervals around locked anchors: [intervalStart, intervalEnd, prevLockedId, nextLockedId]
+  type Slot = {
+    cursorMins: number;
+    limitMins: number | null;
+    prevPlaceId: string | null;
+    nextLockedId: string | null;
+    placed: Array<MergedDayStop & { startMins: number; endMins: number }>;
+  };
+
+  const slots: Slot[] = [];
+  let prevEnd = dayStartMins;
+  let prevId: string | null = null;
+
+  for (const anchor of sortedLocked) {
+    slots.push({
+      cursorMins: prevEnd,
+      limitMins: anchor.startMins,
+      prevPlaceId: prevId,
+      nextLockedId: anchor.place_id,
+      placed: [],
+    });
+    prevEnd = Math.max(prevEnd, anchor.endMins);
+    prevId = anchor.place_id;
+  }
+
+  // Final open slot after the last locked anchor
+  slots.push({
+    cursorMins: prevEnd,
+    limitMins: null,
+    prevPlaceId: prevId,
+    nextLockedId: null,
+    placed: [],
+  });
+
+  // Assign each unlocked stop to the best fitting slot (respecting AI's preferred time if it fits)
+  for (const cand of queue) {
+    const prefMins = cand.preferred_start_time
+      ? parseTimeToMinutes(cand.preferred_start_time)
+      : null;
+
+    // Order slots: prefer the slot containing preferred_start_time first, then earliest fitting slot
+    const slotOrder = slots.map((_, idx) => idx);
+    if (prefMins !== null) {
+      slotOrder.sort((a, b) => {
+        const slotA = slots[a];
+        const slotB = slots[b];
+        const aMatches =
+          prefMins >= slotA.cursorMins &&
+          (slotA.limitMins === null || prefMins < slotA.limitMins);
+        const bMatches =
+          prefMins >= slotB.cursorMins &&
+          (slotB.limitMins === null || prefMins < slotB.limitMins);
+        if (aMatches !== bMatches) return aMatches ? -1 : 1;
+        return a - b;
+      });
+    }
+
+    let chosenSlot = slots[slots.length - 1];
+    let chosenStart = chosenSlot.cursorMins;
+
+    for (const idx of slotOrder) {
+      const slot = slots[idx];
+      const travelIn =
+        slot.prevPlaceId !== null || slot.placed.length > 0
+          ? getTravelMins(slot.prevPlaceId, cand.place_id)
+          : 0;
+      const earliest = slot.cursorMins + travelIn;
+      const candidateStart =
+        prefMins !== null && prefMins >= earliest ? prefMins : earliest;
+      const candidateEnd = candidateStart + cand.duration_mins;
+      const travelOut = slot.nextLockedId
+        ? getTravelMins(cand.place_id, slot.nextLockedId)
+        : 0;
+
+      if (
+        slot.limitMins === null ||
+        candidateEnd + travelOut <= slot.limitMins
+      ) {
+        chosenSlot = slot;
+        chosenStart = candidateStart;
+        break;
+      }
+    }
+
+    // If placed in the final open slot as fallback, compute exact non-overlapping start
+    if (chosenSlot === slots[slots.length - 1]) {
+      const travelIn =
+        chosenSlot.prevPlaceId !== null || chosenSlot.placed.length > 0
+          ? getTravelMins(chosenSlot.prevPlaceId, cand.place_id)
+          : 0;
+      const earliest = chosenSlot.cursorMins + travelIn;
+      chosenStart =
+        prefMins !== null && prefMins >= earliest ? prefMins : earliest;
+    }
+
+    const chosenEnd = chosenStart + cand.duration_mins;
+    chosenSlot.placed.push({
+      place_id: cand.place_id,
+      start_time: formatMinutesToTime(chosenStart),
+      end_time: formatMinutesToTime(chosenEnd),
+      ai_note: cand.ai_note,
+      is_locked: false,
+      startMins: chosenStart,
+      endMins: chosenEnd,
+    });
+    chosenSlot.cursorMins = chosenEnd;
+    chosenSlot.prevPlaceId = cand.place_id;
+  }
+
+  // Interleave slots and locked anchors in strict chronological order
+  const merged: MergedDayStop[] = [];
+  for (let i = 0; i < sortedLocked.length; i++) {
+    for (const item of slots[i].placed) {
+      merged.push({
+        place_id: item.place_id,
+        start_time: item.start_time,
+        end_time: item.end_time,
+        ai_note: item.ai_note,
+        is_locked: false,
+      });
+    }
+    const anchor = sortedLocked[i];
+    merged.push({
+      place_id: anchor.place_id,
+      start_time: anchor.start_time,
+      end_time: anchor.end_time,
+      ai_note: anchor.ai_note,
+      is_locked: true,
+    });
+  }
+  for (const item of slots[slots.length - 1].placed) {
+    merged.push({
+      place_id: item.place_id,
+      start_time: item.start_time,
+      end_time: item.end_time,
+      ai_note: item.ai_note,
+      is_locked: false,
+    });
+  }
+
+  return merged;
+}

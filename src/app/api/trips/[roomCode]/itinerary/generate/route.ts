@@ -1,15 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { computeDistanceMatrix, type GeoPoint } from "@/lib/routing";
-import { generateItineraryWithGemini } from "@/lib/gemini";
 import {
-  formatMinutesToTime,
+  generateItineraryWithGemini,
+  type LockedStopConstraint,
+} from "@/lib/gemini";
+import {
   getDayOfWeekForTripDay,
   getTripDayCount,
+  mergeLockedAndUnlockedDayStops,
   parseTimeToMinutes,
   validateScheduledItem,
+  type LockedDayAnchor,
+  type UnlockedDayCandidate,
 } from "@/lib/schedule-validator";
-import type { Place, Trip } from "@/types/travel";
+import type { ItineraryItem, Place, Trip } from "@/types/travel";
 
 export const maxDuration = 60;
 
@@ -36,10 +41,16 @@ export async function POST(
     }
     const trip = tripRow as Trip;
 
-    const { data: placeRows } = await supabase
-      .from("places")
-      .select("*")
-      .eq("trip_id", trip.id);
+    const [{ data: placeRows }, { data: existingItineraryRows }] =
+      await Promise.all([
+        supabase.from("places").select("*").eq("trip_id", trip.id),
+        supabase
+          .from("itinerary_items")
+          .select("*")
+          .eq("trip_id", trip.id)
+          .order("day_number", { ascending: true })
+          .order("sort_order", { ascending: true }),
+      ]);
 
     const places = (placeRows || []) as Place[];
     if (places.length === 0) {
@@ -47,6 +58,37 @@ export async function POST(
         { error: "景點池還是空的！請先透過 IG Bot 或網頁匯入幾個地點再排行程。" },
         { status: 400 }
       );
+    }
+
+    const placeById = new Map(places.map((p) => [p.id, p]));
+    const maxDays = getTripDayCount(trip.start_date, trip.end_date);
+
+    // Preserve user-locked stops (fixed reservations)
+    const lockedByDay = new Map<number, LockedDayAnchor[]>();
+    const lockedPlaceIds = new Set<string>();
+    const lockedConstraints: LockedStopConstraint[] = [];
+
+    for (const row of (existingItineraryRows || []) as ItineraryItem[]) {
+      if (!row.is_locked) continue;
+      const p = placeById.get(row.place_id);
+      if (!p || lockedPlaceIds.has(row.place_id)) continue;
+
+      const dayNum = Math.max(1, Math.min(maxDays, row.day_number));
+      lockedPlaceIds.add(row.place_id);
+      if (!lockedByDay.has(dayNum)) lockedByDay.set(dayNum, []);
+      lockedByDay.get(dayNum)!.push({
+        place_id: row.place_id,
+        start_time: row.start_time,
+        end_time: row.end_time,
+        ai_note: row.ai_note || "已鎖定預約時段",
+      });
+      lockedConstraints.push({
+        place_id: row.place_id,
+        place_name: p.name,
+        day_number: dayNum,
+        start_time: row.start_time,
+        end_time: row.end_time,
+      });
     }
 
     // 1. Compute real travel distance & time matrix via OSRM (with Haversine fallback)
@@ -72,19 +114,50 @@ export async function POST(
       trip.transport_mode
     );
 
-    // 2. Ask Gemini to build geographically coherent, opening-hours-aware plan
+    // 2. Ask Gemini to plan unlocked places around locked reservations
     const plan = await generateItineraryWithGemini({
       trip,
       places,
       distanceMatrix,
       extraPreferences: body.extra_preferences,
+      lockedStops: lockedConstraints,
     });
 
-    // 3. Deterministically post-validate times, real travel legs & closed-day warnings
-    const placeById = new Map(places.map((p) => [p.id, p]));
-    const maxDays = getTripDayCount(trip.start_date, trip.end_date);
-    const seenPlaceIds = new Set<string>();
+    // 3. Collect unlocked AI candidates per day (never allowing duplicates of locked places)
+    const unlockedByDay = new Map<number, UnlockedDayCandidate[]>();
+    const seenPlaceIds = new Set<string>(lockedPlaceIds);
+    const dayThemes: Record<number, string> = {};
 
+    for (const dayPlan of plan.days) {
+      const dayNumber = Math.max(
+        1,
+        Math.min(maxDays, Math.round(dayPlan.day_number))
+      );
+      dayThemes[dayNumber] = dayPlan.theme || `Day ${dayNumber}`;
+
+      for (const stop of dayPlan.stops || []) {
+        const place = placeById.get(stop.place_id);
+        if (!place || seenPlaceIds.has(place.id)) continue;
+        seenPlaceIds.add(place.id);
+
+        const aiStart = parseTimeToMinutes(stop.start_time);
+        const aiEnd = parseTimeToMinutes(stop.end_time);
+        const duration =
+          aiStart !== null && aiEnd !== null && aiEnd > aiStart
+            ? aiEnd - aiStart
+            : place.stay_duration_mins || 90;
+
+        if (!unlockedByDay.has(dayNumber)) unlockedByDay.set(dayNumber, []);
+        unlockedByDay.get(dayNumber)!.push({
+          place_id: place.id,
+          preferred_start_time: stop.start_time,
+          duration_mins: duration,
+          ai_note: stop.ai_note || "",
+        });
+      }
+    }
+
+    // 4. Deterministically merge locked anchors + unlocked stops day-by-day & validate
     const rowsToInsert: Array<{
       trip_id: string;
       place_id: string;
@@ -96,58 +169,44 @@ export async function POST(
       travel_km_from_prev: number;
       ai_note: string;
       warnings: ReturnType<typeof validateScheduledItem>;
+      is_locked: boolean;
     }> = [];
 
-    const dayThemes: Record<number, string> = {};
+    for (let dayNumber = 1; dayNumber <= maxDays; dayNumber++) {
+      const lockedStops = lockedByDay.get(dayNumber) || [];
+      const unlockedStops = unlockedByDay.get(dayNumber) || [];
+      if (lockedStops.length === 0 && unlockedStops.length === 0) continue;
 
-    for (const dayPlan of plan.days) {
-      const dayNumber = Math.max(1, Math.min(maxDays, Math.round(dayPlan.day_number)));
-      dayThemes[dayNumber] = dayPlan.theme || `Day ${dayNumber}`;
+      const merged = mergeLockedAndUnlockedDayStops({
+        dailyStartTime: trip.daily_start_time,
+        lockedStops,
+        unlockedStops,
+        getTravelMins: (fromId, toId) => {
+          const origin =
+            fromId ?? (typeof trip.hotel_lat === "number" ? "__hotel__" : null);
+          if (!origin) return 0;
+          return distanceMatrix[origin]?.[toId]?.minutes ?? 15;
+        },
+      });
+
       const dow = getDayOfWeekForTripDay(trip.start_date, dayNumber);
-
       let prevId: string | null =
         typeof trip.hotel_lat === "number" ? "__hotel__" : null;
-      let prevEndMins = parseTimeToMinutes(trip.daily_start_time) ?? 9 * 60 + 30;
-      let sortOrder = 0;
 
-      for (const stop of dayPlan.stops || []) {
-        const place = placeById.get(stop.place_id);
-        if (!place || seenPlaceIds.has(place.id)) continue;
-        seenPlaceIds.add(place.id);
-
+      merged.forEach((stop, idx) => {
+        const place = placeById.get(stop.place_id)!;
         const leg =
           prevId && distanceMatrix[prevId]?.[place.id]
             ? distanceMatrix[prevId][place.id]
-            : sortOrder === 0
+            : idx === 0
               ? { minutes: 0, km: 0 }
               : { minutes: 15, km: 2.0 };
-
-        const aiStart = parseTimeToMinutes(stop.start_time);
-        const aiEnd = parseTimeToMinutes(stop.end_time);
-
-        // Enforce non-overlapping timeline respecting real travel time
-        const earliestStart =
-          sortOrder === 0
-            ? (parseTimeToMinutes(trip.daily_start_time) ?? 570) +
-              (prevId === "__hotel__" ? leg.minutes : 0)
-            : prevEndMins + leg.minutes;
-
-        const finalStartMins =
-          aiStart !== null && aiStart >= earliestStart ? aiStart : earliestStart;
-        const duration =
-          aiStart !== null && aiEnd !== null && aiEnd > aiStart
-            ? aiEnd - aiStart
-            : place.stay_duration_mins || 90;
-        const finalEndMins = finalStartMins + duration;
-
-        const startStr = formatMinutesToTime(finalStartMins);
-        const endStr = formatMinutesToTime(finalEndMins);
 
         const warnings = validateScheduledItem({
           place,
           dayOfWeek: dow,
-          startTime: startStr,
-          endTime: endStr,
+          startTime: stop.start_time,
+          endTime: stop.end_time,
           dailyEndTime: trip.daily_end_time,
         });
 
@@ -155,32 +214,45 @@ export async function POST(
           trip_id: trip.id,
           place_id: place.id,
           day_number: dayNumber,
-          sort_order: sortOrder,
-          start_time: startStr,
-          end_time: endStr,
-          travel_mins_from_prev: sortOrder === 0 && prevId !== "__hotel__" ? 0 : leg.minutes,
-          travel_km_from_prev: sortOrder === 0 && prevId !== "__hotel__" ? 0 : leg.km,
-          ai_note: stop.ai_note || "",
+          sort_order: idx,
+          start_time: stop.start_time,
+          end_time: stop.end_time,
+          travel_mins_from_prev:
+            idx === 0 && prevId !== "__hotel__" ? 0 : leg.minutes,
+          travel_km_from_prev: idx === 0 && prevId !== "__hotel__" ? 0 : leg.km,
+          ai_note: stop.ai_note,
           warnings,
+          is_locked: stop.is_locked,
         });
 
         prevId = place.id;
-        prevEndMins = finalEndMins;
-        sortOrder++;
-      }
+      });
     }
 
-    // Replace existing itinerary for this trip atomically
+    // Replace itinerary atomically
     await supabase.from("itinerary_items").delete().eq("trip_id", trip.id);
 
-    let insertedItems = [];
+    let insertedItems: ItineraryItem[] = [];
     if (rowsToInsert.length > 0) {
-      const { data: inserted, error: insertErr } = await supabase
+      let { data: inserted, error: insertErr } = await supabase
         .from("itinerary_items")
         .insert(rowsToInsert)
         .select("*")
         .order("day_number", { ascending: true })
         .order("sort_order", { ascending: true });
+
+      // Graceful fallback if DB hasn't added `is_locked` column yet
+      if (insertErr && insertErr.message.includes("is_locked")) {
+        const legacyRows = rowsToInsert.map(({ is_locked: _drop, ...rest }) => rest);
+        const retry = await supabase
+          .from("itinerary_items")
+          .insert(legacyRows)
+          .select("*")
+          .order("day_number", { ascending: true })
+          .order("sort_order", { ascending: true });
+        inserted = retry.data;
+        insertErr = retry.error;
+      }
 
       if (insertErr) {
         return NextResponse.json(
@@ -188,17 +260,19 @@ export async function POST(
           { status: 500 }
         );
       }
-      insertedItems = inserted || [];
+      insertedItems = (inserted || []) as ItineraryItem[];
     }
 
     const hydrated = insertedItems.map((item) => ({
       ...item,
+      is_locked: Boolean(item.is_locked),
       place: placeById.get(item.place_id),
     }));
 
     return NextResponse.json({
       overall_tip: plan.overall_tip,
       day_themes: dayThemes,
+      locked_preserved: lockedConstraints.length,
       itinerary: hydrated,
     });
   } catch (err) {
