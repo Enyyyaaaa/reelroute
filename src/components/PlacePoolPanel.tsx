@@ -122,6 +122,7 @@ export default function PlacePoolPanel({
   const [commentDraft, setCommentDraft] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  const [editCategory, setEditCategory] = useState<PlaceCategory>("attraction");
   const [editClosedDays, setEditClosedDays] = useState<DayOfWeek[]>([]);
   const [editStayMins, setEditStayMins] = useState(90);
   const [editDefaultHours, setEditDefaultHours] = useState("");
@@ -143,6 +144,7 @@ export default function PlacePoolPanel({
   function beginEdit(place: Place) {
     setEditingId(place.id);
     setConfirmDeleteId(null);
+    setEditCategory(place.category || "attraction");
     setEditClosedDays(place.closed_days || []);
     setEditStayMins(place.stay_duration_mins || 90);
     const firstHour = Object.values(place.opening_hours || {}).find(
@@ -168,6 +170,7 @@ export default function PlacePoolPanel({
     }
 
     await onUpdatePlace(place.id, {
+      category: editCategory,
       closed_days: editClosedDays,
       stay_duration_mins: editStayMins,
       opening_hours: openingHours,
@@ -495,7 +498,7 @@ export default function PlacePoolPanel({
                       }`}
                     >
                       <Pencil className="w-3 h-3" />
-                      營業
+                      編輯
                     </button>
                     <button
                       type="button"
@@ -545,12 +548,47 @@ export default function PlacePoolPanel({
                   </div>
                 </div>
 
-                {/* Inline Edit Panel (Hours & Closed Days) */}
+                {/* Inline Edit Panel (Category, Hours & Closed Days) */}
                 {isEditing && (
                   <div
                     onClick={(e) => e.stopPropagation()}
                     className="mt-3 p-3.5 rounded-xl bg-[#FAF9F5] border border-[#E5E1D8] space-y-3 text-xs"
                   >
+                    <div>
+                      <label className="block font-semibold text-[#545049] mb-1.5">
+                        地點分類
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(Object.keys(CATEGORY_META) as PlaceCategory[]).map(
+                          (cat) => {
+                            const cMeta = CATEGORY_META[cat];
+                            const active = editCategory === cat;
+                            return (
+                              <button
+                                key={cat}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => setEditCategory(cat)}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                                  active
+                                    ? "text-white border-transparent"
+                                    : "bg-white border-[#E5E1D8] text-[#545049] hover:border-[#CFC9BC]"
+                                }`}
+                                style={
+                                  active
+                                    ? { backgroundColor: cMeta.color }
+                                    : undefined
+                                }
+                              >
+                                <CategoryIcon category={cat} className="w-3 h-3" />
+                                {cMeta.label}
+                              </button>
+                            );
+                          }
+                        )}
+                      </div>
+                    </div>
+
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
                         <label className="block font-semibold text-[#545049] mb-1">

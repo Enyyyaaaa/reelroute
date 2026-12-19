@@ -1,7 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { ingestPlacesForTrip } from "@/lib/place-ingest";
-import type { ExtractedPlaceInput, Trip } from "@/types/travel";
+import { resolveAutoCategory } from "@/lib/place-classifier";
+import type { ExtractedPlaceInput, PlaceCategory, Trip } from "@/types/travel";
+
+const VALID_MANUAL_CATEGORIES = new Set<PlaceCategory>([
+  "attraction",
+  "restaurant",
+  "cafe",
+  "shopping",
+  "hotel",
+  "other",
+]);
 
 export async function POST(
   request: NextRequest,
@@ -10,7 +20,8 @@ export async function POST(
   try {
     const { roomCode } = await context.params;
     const code = roomCode.trim().toUpperCase();
-    const body = (await request.json()) as ExtractedPlaceInput & {
+    const body = (await request.json()) as Omit<ExtractedPlaceInput, "category"> & {
+      category?: PlaceCategory | "auto";
       added_by?: string;
     };
 
@@ -29,9 +40,23 @@ export async function POST(
       return NextResponse.json({ error: "找不到旅程房間。" }, { status: 404 });
     }
 
+    const typedTrip = trip as Trip;
+    const resolvedCategory: PlaceCategory =
+      body.category &&
+      body.category !== "auto" &&
+      VALID_MANUAL_CATEGORIES.has(body.category)
+        ? body.category
+        : await resolveAutoCategory({
+            name: body.name.trim(),
+            destination: typedTrip.destination,
+            address: body.address,
+            highlights: body.highlights,
+            recommendReason: body.recommend_reason,
+          });
+
     const result = await ingestPlacesForTrip({
-      trip: trip as Trip,
-      candidates: [body],
+      trip: typedTrip,
+      candidates: [{ ...body, category: resolvedCategory }],
       sourceType: "web_manual",
       addedBy: body.added_by?.trim() || "旅伴",
       defaultSourceUrl: body.source_url || null,

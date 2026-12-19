@@ -17,6 +17,7 @@ import {
 } from "../src/lib/instagram.ts";
 import { decodeHtmlEntities } from "../src/lib/url-fetch.ts";
 import { parsePlaceSummary } from "../src/lib/place-summary.ts";
+import { inferCategoryByKeywords } from "../src/lib/place-classifier.ts";
 
 test("parseTimeToMinutes & formatMinutesToTime roundtrip", () => {
   assert.equal(parseTimeToMinutes("09:30"), 570);
@@ -219,4 +220,14 @@ test("mergeLockedAndUnlockedDayStops preserves locked reservation times verbatim
   assert.equal(merged[1].end_time, "19:30");
   assert.equal(merged[2].place_id, "night-bar");
   assert.equal(merged[2].start_time, "19:45");
+});
+
+test("inferCategoryByKeywords classifies historic buildings, food, cafes, and shopping accurately", () => {
+  assert.equal(inferCategoryByKeywords("赤崁樓"), "attraction");
+  assert.equal(inferCategoryByKeywords("台南司法博物館"), "attraction");
+  assert.equal(inferCategoryByKeywords("明治神宮"), "attraction");
+  assert.equal(inferCategoryByKeywords("六千牛肉湯"), "restaurant");
+  assert.equal(inferCategoryByKeywords("Koffee Mameya"), "cafe");
+  assert.equal(inferCategoryByKeywords("林百貨"), "shopping");
+  assert.equal(inferCategoryByKeywords("煙波大飯店"), "hotel");
 });

@@ -34,7 +34,7 @@ export default function QuickImportModal({
   const [error, setError] = useState<string | null>(null);
 
   const [name, setName] = useState("");
-  const [category, setCategory] = useState<PlaceCategory>("cafe");
+  const [category, setCategory] = useState<PlaceCategory | "auto">("auto");
   const [address, setAddress] = useState("");
   const [highlights, setHighlights] = useState("");
   const [recommendReason, setRecommendReason] = useState("");
@@ -311,10 +311,11 @@ export default function QuickImportModal({
                     id="manual-cat"
                     value={category}
                     onChange={(e) =>
-                      setCategory(e.target.value as PlaceCategory)
+                      setCategory(e.target.value as PlaceCategory | "auto")
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#0F766E] text-sm"
+                    className="w-full px-3 py-2 rounded-xl border border-[#E5E1D8] bg-[#FAF9F5] focus:bg-white focus:border-[#00853E] text-sm"
                   >
+                    <option value="auto">自動判斷</option>
                     <option value="attraction">景點</option>
                     <option value="restaurant">餐廳</option>
                     <option value="cafe">咖啡廳</option>
