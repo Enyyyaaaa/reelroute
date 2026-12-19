@@ -265,8 +265,8 @@ export default function HomeClient() {
             <RollingDogScene />
           </div>
 
-          {/* Bold Centered Wordmark */}
-          <h1 className="text-5xl sm:text-6xl font-extrabold tracking-[-0.04em] leading-none text-[#181816]">
+          {/* Handwritten Editorial Wordmark */}
+          <h1 className="font-handwriting text-6xl sm:text-7xl font-bold tracking-normal leading-[0.95] text-[#181816]">
             Reel<span className="text-[#008F44]">Route</span>
           </h1>
 
