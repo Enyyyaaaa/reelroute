@@ -8,6 +8,7 @@ import {
 import {
   getDayOfWeekForTripDay,
   getTripDayCount,
+  isCustomTimeBlock,
   mergeLockedAndUnlockedDayStops,
   parseTimeToMinutes,
   validateScheduledItem,
@@ -114,10 +115,13 @@ export async function POST(
       trip.transport_mode
     );
 
-    // 2. Ask Gemini to plan unlocked places around locked reservations
+    // 2. Ask Gemini to plan unlocked real places around locked reservations (skip unlocked blank blocks)
+    const aiCandidatePlaces = places.filter(
+      (p) => !isCustomTimeBlock(p) || lockedPlaceIds.has(p.id)
+    );
     const plan = await generateItineraryWithGemini({
       trip,
-      places,
+      places: aiCandidatePlaces,
       distanceMatrix,
       extraPreferences: body.extra_preferences,
       lockedStops: lockedConstraints,

@@ -27,6 +27,7 @@ import ItineraryPanel, {
 import QuickImportModal from "@/components/QuickImportModal";
 import IntegrationModal from "@/components/IntegrationModal";
 import { LineDogMark } from "@/components/RollingDogScene";
+import { isCustomTimeBlock } from "@/lib/schedule-validator";
 
 const TravelMap = dynamic(() => import("@/components/TravelMap"), {
   ssr: false,
@@ -242,6 +243,28 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
     }
   }
 
+  async function handleAddCustomBlock(payload: {
+    title: string;
+    day_number: number;
+    start_time?: string;
+    end_time?: string;
+    note?: string;
+    is_locked?: boolean;
+  }) {
+    const res = await fetch(`/api/trips/${roomCode}/itinerary/custom`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, added_by: nickname }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok) {
+      await fetchTrip();
+      showToast(`已新增空白行程「${payload.title}」到 Day ${payload.day_number}`);
+    } else {
+      showToast(json.error || "新增空白行程失敗");
+    }
+  }
+
   // Split-screen skeleton loading state
   if (loading) {
     return (
@@ -295,6 +318,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
   }
 
   const { trip, members, places, itinerary } = data;
+  const poolPlaces = places.filter((p) => !isCustomTimeBlock(p));
   const hotelPin =
     trip.hotel_name && trip.hotel_lat !== null && trip.hotel_lng !== null
       ? { name: trip.hotel_name, lat: trip.hotel_lat, lng: trip.hotel_lng }
@@ -436,7 +460,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 }`}
               >
                 <Compass className="w-3.5 h-3.5 text-[#DF4C2C]" />
-                景點池 ({places.length})
+                景點池 ({poolPlaces.length})
               </button>
               <button
                 type="button"
@@ -458,7 +482,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
           <div className="flex-1 min-h-0">
             {mode === "pool" ? (
               <PlacePoolPanel
-                places={places}
+                places={poolPlaces}
                 selectedPlaceId={selectedPlaceId}
                 relocatingPlaceId={relocatingPlaceId}
                 nickname={nickname}
@@ -476,7 +500,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
             ) : (
               <ItineraryPanel
                 trip={trip}
-                places={places}
+                places={poolPlaces}
                 itinerary={itinerary}
                 activeDay={activeDay}
                 selectedPlaceId={selectedPlaceId}
@@ -488,6 +512,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 onGenerate={handleGenerateItinerary}
                 onUpdateTripSettings={handleUpdateTripSettings}
                 onReorder={handleReorder}
+                onAddCustomBlock={handleAddCustomBlock}
                 onSwitchToPool={() => setMode("pool")}
               />
             )}
@@ -502,7 +527,7 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
         >
           <TravelMap
             mode={mode}
-            places={places}
+            places={poolPlaces}
             itinerary={itinerary}
             activeDay={activeDay}
             selectedPlaceId={selectedPlaceId}

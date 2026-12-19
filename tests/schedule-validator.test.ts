@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  CUSTOM_BLOCK_MARKER,
   formatMinutesToTime,
   getDayOfWeekForTripDay,
   getTripDayCount,
@@ -238,4 +239,22 @@ test("buildAddressSearchQueries strips postal codes and generates street-level f
     buildAddressSearchQueries("700台南市中西區民族路二段212號"),
     ["台南市中西區民族路二段212號", "台南市中西區民族路二段"]
   );
+});
+
+test("validateScheduledItem skips unlocated warning for custom blank time blocks", () => {
+  const warnings = validateScheduledItem({
+    place: {
+      name: "留空吃飯",
+      closed_days: [],
+      opening_hours: {},
+      lat: null,
+      lng: null,
+      highlights: CUSTOM_BLOCK_MARKER,
+    },
+    dayOfWeek: "mon",
+    startTime: "12:00",
+    endTime: "13:00",
+    dailyEndTime: "21:00",
+  });
+  assert.equal(warnings.length, 0);
 });

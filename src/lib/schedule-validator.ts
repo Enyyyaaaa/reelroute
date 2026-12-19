@@ -127,12 +127,20 @@ export function isPlaceClosedOnDay(
   return false;
 }
 
+export const CUSTOM_BLOCK_MARKER = "__custom_block__";
+
+export function isCustomTimeBlock(
+  place: Pick<Place, "highlights"> | undefined | null
+): boolean {
+  return Boolean(place && place.highlights === CUSTOM_BLOCK_MARKER);
+}
+
 /** Validate a single scheduled stop against closed days, opening hours, and daily end time. */
 export function validateScheduledItem(params: {
   place: Pick<
     Place,
     "name" | "closed_days" | "opening_hours" | "lat" | "lng"
-  >;
+  > & { highlights?: string };
   dayOfWeek: DayOfWeek;
   startTime: string;
   endTime: string;
@@ -141,7 +149,9 @@ export function validateScheduledItem(params: {
   const warnings: ScheduleWarning[] = [];
   const { place, dayOfWeek, startTime, endTime, dailyEndTime } = params;
 
-  if (place.lat === null || place.lng === null) {
+  const isBlankBlock = place.highlights === CUSTOM_BLOCK_MARKER;
+
+  if (!isBlankBlock && (place.lat === null || place.lng === null)) {
     warnings.push({
       code: "unlocated",
       message: "尚未定位座標，交通時間為估計值",

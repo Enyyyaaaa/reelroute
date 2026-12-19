@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
+  Ticket,
   TrainFront,
   Trash2,
   X,
@@ -34,9 +35,18 @@ import {
   getDateForTripDay,
   getDayOfWeekForTripDay,
   getTripDayCount,
+  isCustomTimeBlock,
 } from "@/lib/schedule-validator";
+import { parsePlaceSummary } from "@/lib/place-summary";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { PuppyMapIllustration, PuppyMiniBadge } from "@/components/CuteDogIcons";
+
+const CUSTOM_BLOCK_PRESETS = [
+  "留空吃飯",
+  "回飯店休息",
+  "自由逛街",
+  "交通移動",
+];
 
 const WARNING_BADGE: Record<ScheduleWarning["code"], string> = {
   closed_on_day: "公休衝突",
@@ -79,6 +89,14 @@ interface ItineraryPanelProps {
     nextItems: ReorderItemPayload[],
     toastMessage?: string
   ) => Promise<void>;
+  onAddCustomBlock: (payload: {
+    title: string;
+    day_number: number;
+    start_time?: string;
+    end_time?: string;
+    note?: string;
+    is_locked?: boolean;
+  }) => Promise<void>;
   onSwitchToPool: () => void;
 }
 
@@ -96,6 +114,7 @@ export default function ItineraryPanel({
   onGenerate,
   onUpdateTripSettings,
   onReorder,
+  onAddCustomBlock,
   onSwitchToPool,
 }: ItineraryPanelProps) {
   const [extraPrefs, setExtraPrefs] = useState("");
@@ -105,9 +124,38 @@ export default function ItineraryPanel({
   const [draftStart, setDraftStart] = useState("");
   const [draftEnd, setDraftEnd] = useState("");
 
+  // Custom blank/free-time block form state
+  const [customOpenDay, setCustomOpenDay] = useState<number | null>(null);
+  const [customTitle, setCustomTitle] = useState("");
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
+  const [customSubmitting, setCustomSubmitting] = useState(false);
+
   const dayCount = getTripDayCount(trip.start_date, trip.end_date);
   const daysArray = Array.from({ length: dayCount }, (_, i) => i + 1);
   const lockedCount = itinerary.filter((i) => i.is_locked).length;
+
+  // Detect scheduled stops that require advance reservation / booking / queuing
+  const bookingAlerts = itinerary
+    .map((item) => {
+      const p = item.place;
+      if (!p || isCustomTimeBlock(p)) return null;
+      const summary = parsePlaceSummary(p.highlights, p.recommend_reason);
+      const bookingTags = summary.tags.filter(
+        (t) =>
+          t.tone === "queue" || /預約|訂位|號碼牌|排隊/.test(t.label)
+      );
+      if (bookingTags.length === 0) return null;
+      return {
+        id: item.id,
+        placeId: p.id,
+        dayNumber: item.day_number,
+        startTime: item.start_time,
+        name: p.name,
+        labels: bookingTags.map((t) => t.label),
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
 
   const scheduledPlaceIds = new Set(itinerary.map((i) => i.place_id));
   const unscheduledPlaces = places.filter((p) => !scheduledPlaceIds.has(p.id));
@@ -223,6 +271,25 @@ export default function ItineraryPanel({
     ];
     setAddingPlaceId("");
     await onReorder(next);
+  }
+
+  async function submitCustomBlock(dayNumber: number) {
+    if (!customTitle.trim() || customSubmitting) return;
+    setCustomSubmitting(true);
+    try {
+      await onAddCustomBlock({
+        title: customTitle.trim(),
+        day_number: dayNumber,
+        start_time: customStart || undefined,
+        end_time: customEnd || undefined,
+      });
+      setCustomTitle("");
+      setCustomStart("");
+      setCustomEnd("");
+      setCustomOpenDay(null);
+    } finally {
+      setCustomSubmitting(false);
+    }
   }
 
   const TransportIcon =
@@ -449,6 +516,32 @@ export default function ItineraryPanel({
           </div>
         )}
 
+        {/* Advance Reservation / Booking Summary Banner */}
+        {bookingAlerts.length > 0 && !generating && (
+          <div className="p-3 rounded-2xl bg-[#FDF0F6] border border-[#F4C4D8] text-[#9E2659] text-xs space-y-1.5">
+            <div className="font-bold flex items-center gap-1.5">
+              <Ticket className="w-3.5 h-3.5 shrink-0" />
+              行前預約 / 排隊提醒（{bookingAlerts.length} 家）
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {bookingAlerts.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => onSelectPlace(b.placeId)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/90 hover:bg-white border border-[#F4C4D8] text-[11px] font-semibold text-[#9E2659] cursor-pointer transition"
+                >
+                  <span className="font-mono tabular-nums font-bold">
+                    D{b.dayNumber} {b.startTime}
+                  </span>
+                  <span>{b.name}</span>
+                  <span className="text-[#C83E20]">· {b.labels[0]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {itinerary.length === 0 && !generating ? (
           <div className="text-center py-10 px-5 bg-white rounded-3xl border border-dashed border-[#D4CFC3] space-y-3.5">
             <PuppyMapIllustration className="w-28 h-24 mx-auto" />
@@ -546,9 +639,20 @@ export default function ItineraryPanel({
                       const meta =
                         CATEGORY_META[p.category] || CATEGORY_META.other;
                       const isSelected = selectedPlaceId === p.id;
+                      const isBlank = isCustomTimeBlock(p);
                       const warnings = Array.isArray(item.warnings)
                         ? item.warnings
                         : [];
+                      const bookingTags = isBlank
+                        ? []
+                        : parsePlaceSummary(
+                            p.highlights,
+                            p.recommend_reason
+                          ).tags.filter(
+                            (t) =>
+                              t.tone === "queue" ||
+                              /預約|訂位|號碼牌|排隊/.test(t.label)
+                          );
                       const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
                         p.name + (p.address ? " " + p.address : "")
                       )}`;
@@ -556,7 +660,7 @@ export default function ItineraryPanel({
                       return (
                         <div key={item.id}>
                           {/* Compact Travel Leg Pill */}
-                          {item.travel_mins_from_prev > 0 && (
+                          {!isBlank && item.travel_mins_from_prev > 0 && (
                             <div className="flex items-center gap-2 pl-4 py-1">
                               <div className="w-px h-3.5 bg-[#D4CFC3]" />
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3EFE8] text-[11px] font-semibold text-[#4E4B44] tabular-nums">
@@ -569,17 +673,23 @@ export default function ItineraryPanel({
                             </div>
                           )}
 
-                          {/* Scannable Stop Card */}
+                          {/* Scannable Stop Card (distinct dashed style for custom free-time blocks) */}
                           <article
-                            onClick={() => onSelectPlace(p.id)}
-                            className={`p-3.5 rounded-2xl border transition cursor-pointer ${
-                              item.is_locked
-                                ? isSelected
-                                  ? "bg-[#FFFDF7] border-[#D98218] shadow-[0_6px_18px_rgba(240,160,54,0.2)]"
-                                  : "bg-[#FFFDF7] border-[#F0A036]"
-                                : isSelected
-                                  ? "bg-white border-[#00853E] shadow-[0_6px_18px_rgba(0,133,62,0.12)]"
-                                  : "bg-white border-[#E6E1D6] hover:border-[#CFC9BC]"
+                            onClick={() => {
+                              if (!isBlank) onSelectPlace(p.id);
+                            }}
+                            className={`p-3.5 rounded-2xl border transition ${
+                              isBlank
+                                ? item.is_locked
+                                  ? "bg-[#FFFDF7] border-dashed border-[#F0A036]"
+                                  : "bg-[#FAF8F4] border-dashed border-[#CFC9BC]"
+                                : item.is_locked
+                                  ? isSelected
+                                    ? "bg-[#FFFDF7] border-[#D98218] shadow-[0_6px_18px_rgba(240,160,54,0.2)] cursor-pointer"
+                                    : "bg-[#FFFDF7] border-[#F0A036] cursor-pointer"
+                                  : isSelected
+                                    ? "bg-white border-[#00853E] shadow-[0_6px_18px_rgba(0,133,62,0.12)] cursor-pointer"
+                                    : "bg-white border-[#E6E1D6] hover:border-[#CFC9BC] cursor-pointer"
                             }`}
                           >
                             {/* Band 1: Stop Index + Time Pill + Category on left, Single Lock Toggle on right */}
@@ -615,20 +725,26 @@ export default function ItineraryPanel({
                                   <Clock className="w-3 h-3" />
                                   {item.start_time}–{item.end_time}
                                 </button>
-                                <span
-                                  className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full"
-                                  style={{
-                                    backgroundColor: meta.bg,
-                                    color: meta.color,
-                                  }}
-                                >
-                                  <CategoryIcon
-                                    category={p.category}
-                                    className="w-3 h-3"
-                                  />
-                                  {meta.label}
-                                </span>
-                                {p.must_go && (
+                                {isBlank ? (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#ECEAE1] text-[#4E4B44]">
+                                    自由時段
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full"
+                                    style={{
+                                      backgroundColor: meta.bg,
+                                      color: meta.color,
+                                    }}
+                                  >
+                                    <CategoryIcon
+                                      category={p.category}
+                                      className="w-3 h-3"
+                                    />
+                                    {meta.label}
+                                  </span>
+                                )}
+                                {p.must_go && !isBlank && (
                                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#FFF2D6] text-[#9A5300] text-[10px] font-bold">
                                     <Star
                                       className="w-2.5 h-2.5"
@@ -637,6 +753,15 @@ export default function ItineraryPanel({
                                     必去
                                   </span>
                                 )}
+                                {bookingTags.map((bt) => (
+                                  <span
+                                    key={bt.label}
+                                    className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#FDF0F6] border border-[#F4C4D8] text-[#9E2659] text-[10px] font-bold"
+                                  >
+                                    <Ticket className="w-2.5 h-2.5" />
+                                    {bt.label}
+                                  </span>
+                                ))}
                               </div>
 
                               <button
@@ -728,16 +853,18 @@ export default function ItineraryPanel({
                                 <span className="font-bold text-[15px] text-[#181816] leading-snug">
                                   {p.name}
                                 </span>
-                                <a
-                                  href={gmapsUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#E6F6EC] hover:bg-[#D2F0DE] text-[#006E33] text-[11px] font-bold transition"
-                                >
-                                  <Navigation className="w-2.5 h-2.5" />
-                                  導航
-                                </a>
+                                {!isBlank && (
+                                  <a
+                                    href={gmapsUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#E6F6EC] hover:bg-[#D2F0DE] text-[#006E33] text-[11px] font-bold transition"
+                                  >
+                                    <Navigation className="w-2.5 h-2.5" />
+                                    導航
+                                  </a>
+                                )}
                               </div>
 
                               {item.ai_note && (
@@ -836,32 +963,129 @@ export default function ItineraryPanel({
                   </div>
                 )}
 
-                {/* Quick Add Unscheduled Place */}
-                {unscheduledPlaces.length > 0 && activeDay === dayNum && (
-                  <div className="flex gap-2 pt-1">
-                    <select
-                      value={addingPlaceId}
-                      onChange={(e) => setAddingPlaceId(e.target.value)}
-                      className="flex-1 px-3 py-2 rounded-xl border border-[#E6E1D6] bg-white text-xs text-[#181816]"
-                    >
-                      <option value="">＋ 補進 Day {dayNum}...</option>
-                      {unscheduledPlaces.map((up) => (
-                        <option key={up.id} value={up.id}>
-                          {up.name}（{CATEGORY_META[up.category].label}）
-                        </option>
-                      ))}
-                    </select>
+                {/* Day Footer: Add Unscheduled Place OR Custom Blank / Free-Time Block */}
+                <div className="space-y-2 pt-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {unscheduledPlaces.length > 0 && activeDay === dayNum && (
+                      <div className="flex-1 min-w-[200px] flex gap-1.5">
+                        <select
+                          value={addingPlaceId}
+                          onChange={(e) => setAddingPlaceId(e.target.value)}
+                          className="flex-1 px-3 py-2 rounded-xl border border-[#E6E1D6] bg-white text-xs text-[#181816]"
+                        >
+                          <option value="">＋ 補進景點池地點...</option>
+                          {unscheduledPlaces.map((up) => (
+                            <option key={up.id} value={up.id}>
+                              {up.name}（{CATEGORY_META[up.category].label}）
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={!addingPlaceId || reordering}
+                          onClick={() => addStopToDay(dayNum)}
+                          className="px-3 py-2 rounded-xl bg-[#00853E] hover:bg-[#006E33] disabled:opacity-40 text-white text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          加入
+                        </button>
+                      </div>
+                    )}
+
                     <button
                       type="button"
-                      disabled={!addingPlaceId || reordering}
-                      onClick={() => addStopToDay(dayNum)}
-                      className="px-3.5 py-2 rounded-xl bg-[#00853E] hover:bg-[#006E33] disabled:opacity-40 text-white text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
+                      onClick={() =>
+                        setCustomOpenDay(
+                          customOpenDay === dayNum ? null : dayNum
+                        )
+                      }
+                      className={`inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-dashed text-xs font-semibold transition cursor-pointer ${
+                        customOpenDay === dayNum
+                          ? "border-[#00853E] bg-[#E6F6EC] text-[#006E33]"
+                          : "border-[#CFC9BC] bg-white hover:border-[#00853E] text-[#4E4B44]"
+                      }`}
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      加入
+                      空白 / 自由時段
                     </button>
                   </div>
-                )}
+
+                  {customOpenDay === dayNum && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        submitCustomBlock(dayNum);
+                      }}
+                      className="animate-dialog-enter p-3 rounded-2xl bg-[#FAF8F4] border border-[#D4CFC3] space-y-2.5 text-xs"
+                    >
+                      <div className="flex flex-wrap gap-1.5">
+                        {CUSTOM_BLOCK_PRESETS.map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setCustomTitle(preset)}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer ${
+                              customTitle === preset
+                                ? "bg-[#181816] border-[#181816] text-white"
+                                : "bg-white border-[#E6E1D6] text-[#4E4B44] hover:border-[#181816]"
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+
+                      <input
+                        type="text"
+                        required
+                        value={customTitle}
+                        onChange={(e) => setCustomTitle(e.target.value)}
+                        placeholder="輸入空白行程名稱（例：留空吃晚餐、午休）"
+                        className="w-full px-3 py-2 rounded-xl border border-[#E6E1D6] bg-white text-xs text-[#181816]"
+                      />
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-[#68645B] font-medium">
+                            時段（選填）
+                          </span>
+                          <input
+                            type="time"
+                            aria-label="空白行程開始時間"
+                            value={customStart}
+                            onChange={(e) => setCustomStart(e.target.value)}
+                            className="px-2 py-1 rounded-lg border border-[#E6E1D6] bg-white text-xs font-mono tabular-nums"
+                          />
+                          <span className="text-[#68645B]">–</span>
+                          <input
+                            type="time"
+                            aria-label="空白行程結束時間"
+                            value={customEnd}
+                            onChange={(e) => setCustomEnd(e.target.value)}
+                            className="px-2 py-1 rounded-lg border border-[#E6E1D6] bg-white text-xs font-mono tabular-nums"
+                          />
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setCustomOpenDay(null)}
+                            className="px-2.5 py-1.5 rounded-lg text-[#68645B] hover:bg-[#E6E1D6] font-medium cursor-pointer"
+                          >
+                            取消
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={!customTitle.trim() || customSubmitting}
+                            className="px-3 py-1.5 rounded-lg bg-[#00853E] hover:bg-[#006E33] disabled:opacity-40 text-white font-bold cursor-pointer"
+                          >
+                            {customSubmitting ? "加入中..." : "加入 Day " + dayNum}
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+                  )}
+                </div>
               </div>
             );
           })
