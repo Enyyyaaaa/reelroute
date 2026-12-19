@@ -428,7 +428,7 @@ export default function ItineraryPanel({
                       end_date: nextEnd,
                     });
                   }}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#E6E1D6] bg-white text-xs tabular-nums"
+                  className="w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-[#E6E1D6] bg-white text-xs tabular-nums"
                 />
                 <input
                   type="date"
@@ -444,63 +444,63 @@ export default function ItineraryPanel({
                     }
                     onUpdateTripSettings({ end_date: nextEnd });
                   }}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#E6E1D6] bg-white text-xs tabular-nums"
+                  className="w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-[#E6E1D6] bg-white text-xs tabular-nums"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <span className="block text-[11px] font-bold text-[#4E4B44] mb-1">
-                  每日時段
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="time"
-                    value={trip.daily_start_time}
-                    onChange={(e) =>
-                      onUpdateTripSettings({ daily_start_time: e.target.value })
-                    }
-                    className="w-full px-2 py-1.5 rounded-lg border border-[#E6E1D6] bg-white text-xs tabular-nums"
-                  />
-                  <span className="text-[#68645B]">–</span>
-                  <input
-                    type="time"
-                    value={trip.daily_end_time}
-                    onChange={(e) =>
-                      onUpdateTripSettings({ daily_end_time: e.target.value })
-                    }
-                    className="w-full px-2 py-1.5 rounded-lg border border-[#E6E1D6] bg-white text-xs tabular-nums"
-                  />
-                </div>
+            <div>
+              <span className="block text-[11px] font-bold text-[#4E4B44] mb-1">
+                每日時段
+              </span>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5">
+                <input
+                  type="time"
+                  aria-label="每日出發時間"
+                  value={trip.daily_start_time}
+                  onChange={(e) =>
+                    onUpdateTripSettings({ daily_start_time: e.target.value })
+                  }
+                  className="w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-[#E6E1D6] bg-white text-xs tabular-nums"
+                />
+                <span className="text-[#68645B] px-0.5">–</span>
+                <input
+                  type="time"
+                  aria-label="每日結束時間"
+                  value={trip.daily_end_time}
+                  onChange={(e) =>
+                    onUpdateTripSettings({ daily_end_time: e.target.value })
+                  }
+                  className="w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-[#E6E1D6] bg-white text-xs tabular-nums"
+                />
               </div>
+            </div>
 
-              <div>
-                <span className="block text-[11px] font-bold text-[#4E4B44] mb-1">
-                  步調
-                </span>
-                <div className="grid grid-cols-3 gap-1">
-                  {(
-                    [
-                      ["relaxed", "悠閒"],
-                      ["balanced", "適中"],
-                      ["packed", "充實"],
-                    ] as const
-                  ).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => onUpdateTripSettings({ pace: val })}
-                      className={`py-1.5 rounded-lg font-semibold transition cursor-pointer ${
-                        trip.pace === val
-                          ? "bg-[#00853E] text-white"
-                          : "bg-white border border-[#E6E1D6] text-[#4E4B44] hover:border-[#00853E]"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+            <div>
+              <span className="block text-[11px] font-bold text-[#4E4B44] mb-1">
+                步調
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    ["relaxed", "悠閒"],
+                    ["balanced", "適中"],
+                    ["packed", "充實"],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => onUpdateTripSettings({ pace: val })}
+                    className={`py-1.5 rounded-lg font-semibold transition cursor-pointer ${
+                      trip.pace === val
+                        ? "bg-[#00853E] text-white"
+                        : "bg-white border border-[#E6E1D6] text-[#4E4B44] hover:border-[#00853E]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
 
