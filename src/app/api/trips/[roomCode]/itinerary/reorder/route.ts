@@ -17,6 +17,7 @@ interface ReorderStopInput {
   is_locked?: boolean;
   start_time?: string;
   end_time?: string;
+  preserve_time?: boolean;
 }
 
 /**
@@ -116,13 +117,14 @@ export async function PATCH(
               : { minutes: 15, km: 2.0 };
 
         const isLocked = Boolean(entry.is_locked);
+        const keepTime = isLocked || Boolean(entry.preserve_time);
         let startStr: string;
         let endStr: string;
         let startMins: number;
         let endMins: number;
         const extraWarnings: ScheduleWarning[] = [];
 
-        if (isLocked && entry.start_time && entry.end_time) {
+        if (keepTime && entry.start_time && entry.end_time) {
           const parsedStart = parseTimeToMinutes(entry.start_time);
           const parsedEnd = parseTimeToMinutes(entry.end_time);
           startMins = parsedStart ?? cursorMins;
@@ -136,7 +138,7 @@ export async function PATCH(
           if (idx > 0 && cursorMins + leg.minutes > startMins) {
             extraWarnings.push({
               code: "overlap_locked",
-              message: `前一站結束加交通 (${formatMinutesToTime(cursorMins + leg.minutes)}) 可能趕不上此鎖定時段 (${startStr})`,
+              message: `前一站結束加交通 (${formatMinutesToTime(cursorMins + leg.minutes)}) 可能趕不上此時段 (${startStr})`,
             });
           }
         } else {

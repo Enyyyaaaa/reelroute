@@ -59,6 +59,7 @@ export interface ReorderItemPayload {
   is_locked?: boolean;
   start_time?: string;
   end_time?: string;
+  preserve_time?: boolean;
 }
 
 interface ItineraryPanelProps {
@@ -141,23 +142,37 @@ export default function ItineraryPanel({
     );
   }
 
-  async function saveLockedTime(item: ItineraryItem) {
+  async function saveEditedTime(item: ItineraryItem) {
     if (reordering || !draftStart || !draftEnd) return;
-    const updated = itinerary.map((it) =>
-      it.id === item.id
-        ? {
-            ...it,
-            is_locked: true,
-            start_time: draftStart,
-            end_time: draftEnd,
-          }
-        : it
-    );
+    const payload: ReorderItemPayload[] = itinerary.map((it) => {
+      if (it.id === item.id) {
+        return {
+          place_id: it.place_id,
+          day_number: it.day_number,
+          sort_order: it.sort_order,
+          ai_note: it.ai_note,
+          is_locked: Boolean(it.is_locked),
+          start_time: draftStart,
+          end_time: draftEnd,
+          preserve_time: true,
+        };
+      }
+      // Keep earlier stops on the same day and all other days at their current times
+      const keepExisting =
+        it.day_number !== item.day_number || it.sort_order < item.sort_order;
+      return {
+        place_id: it.place_id,
+        day_number: it.day_number,
+        sort_order: it.sort_order,
+        ai_note: it.ai_note,
+        is_locked: Boolean(it.is_locked),
+        start_time: it.start_time,
+        end_time: it.end_time,
+        preserve_time: keepExisting,
+      };
+    });
     setEditingTimeId(null);
-    await onReorder(
-      toPayload(updated),
-      `已鎖定預約時段 ${draftStart}–${draftEnd}`
-    );
+    await onReorder(payload, `已更新時段為 ${draftStart}–${draftEnd}`);
   }
 
   async function moveStop(item: ItineraryItem, direction: -1 | 1) {
@@ -588,10 +603,10 @@ export default function ItineraryPanel({
                                       setEditingTimeId(item.id);
                                     }
                                   }}
-                                  title="點擊修改並鎖定預約時間"
+                                  title="點擊修改時間"
                                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono tabular-nums text-[11px] font-bold transition cursor-pointer ${
                                     editingTimeId === item.id
-                                      ? "bg-[#F0A036] text-[#181816]"
+                                      ? "bg-[#00853E] text-white"
                                       : item.is_locked
                                         ? "bg-[#FFF2D6] text-[#8F4D00] border border-[#F5D38E] hover:bg-[#FFE6B3]"
                                         : "bg-[#F3EFE8] text-[#181816] hover:bg-[#E6E1D6]"
@@ -664,22 +679,22 @@ export default function ItineraryPanel({
                             {editingTimeId === item.id && (
                               <div
                                 onClick={(e) => e.stopPropagation()}
-                                className="animate-dialog-enter mt-2.5 p-2.5 rounded-xl bg-[#FFF6E3] border border-[#F0A036] flex flex-wrap items-center justify-between gap-2"
+                                className="animate-dialog-enter mt-2.5 p-2.5 rounded-xl bg-[#FAF8F4] border border-[#D4CFC3] flex flex-wrap items-center justify-between gap-2"
                               >
                                 <div className="flex items-center gap-1.5">
                                   <input
                                     type="time"
-                                    aria-label="預約開始時間"
+                                    aria-label="開始時間"
                                     value={draftStart}
                                     onChange={(e) => setDraftStart(e.target.value)}
                                     className="px-2 py-1 rounded-lg border border-[#E6E1D6] bg-white text-xs font-mono tabular-nums text-[#181816]"
                                   />
-                                  <span className="text-xs font-bold text-[#8F4D00]">
+                                  <span className="text-xs font-bold text-[#4E4B44]">
                                     –
                                   </span>
                                   <input
                                     type="time"
-                                    aria-label="預約結束時間"
+                                    aria-label="結束時間"
                                     value={draftEnd}
                                     onChange={(e) => setDraftEnd(e.target.value)}
                                     className="px-2 py-1 rounded-lg border border-[#E6E1D6] bg-white text-xs font-mono tabular-nums text-[#181816]"
@@ -688,12 +703,12 @@ export default function ItineraryPanel({
                                 <div className="flex items-center gap-1.5">
                                   <button
                                     type="button"
-                                    onClick={() => saveLockedTime(item)}
+                                    onClick={() => saveEditedTime(item)}
                                     disabled={reordering}
                                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00853E] hover:bg-[#006E33] text-white text-xs font-bold transition cursor-pointer"
                                   >
                                     <Check className="w-3.5 h-3.5" />
-                                    套用鎖定
+                                    確認
                                   </button>
                                   <button
                                     type="button"
