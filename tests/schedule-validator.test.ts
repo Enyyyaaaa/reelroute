@@ -24,6 +24,7 @@ import {
   formatItineraryText,
   generateItineraryIcs,
 } from "../src/lib/export-itinerary.ts";
+import { resolvePublicAppUrl } from "../src/lib/app-url.ts";
 
 test("parseTimeToMinutes & formatMinutesToTime roundtrip", () => {
   assert.equal(parseTimeToMinutes("09:30"), 570);
@@ -328,4 +329,36 @@ test("export-itinerary formats readable text and valid ICS calendar events", () 
   assert.ok(ics.includes("DTSTART:20261221T180000"));
   assert.ok(ics.includes("DTEND:20261221T193000"));
   assert.ok(ics.includes("SUMMARY:[D1] 碳佐麻里"));
+});
+
+test("resolvePublicAppUrl prefers Vercel production domain over stale snapshot vercel.app URL", () => {
+  const prevAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const prevProdUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  try {
+    process.env.VERCEL_PROJECT_PRODUCTION_URL = "reelroute-app.vercel.app";
+    process.env.NEXT_PUBLIC_APP_URL =
+      "https://reelroute-app-9a8b7c-user.vercel.app";
+    assert.equal(
+      resolvePublicAppUrl("https://reelroute-app.vercel.app"),
+      "https://reelroute-app.vercel.app"
+    );
+
+    process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+    assert.equal(
+      resolvePublicAppUrl("https://reelroute-app.vercel.app"),
+      "https://reelroute-app.vercel.app"
+    );
+
+    process.env.NEXT_PUBLIC_APP_URL = "https://travel.mydomain.tw";
+    assert.equal(
+      resolvePublicAppUrl("https://reelroute-app.vercel.app"),
+      "https://travel.mydomain.tw"
+    );
+  } finally {
+    if (prevAppUrl === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+    else process.env.NEXT_PUBLIC_APP_URL = prevAppUrl;
+    if (prevProdUrl === undefined)
+      delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    else process.env.VERCEL_PROJECT_PRODUCTION_URL = prevProdUrl;
+  }
 });
