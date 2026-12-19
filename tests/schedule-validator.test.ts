@@ -20,6 +20,10 @@ import { decodeHtmlEntities } from "../src/lib/url-fetch.ts";
 import { parsePlaceSummary } from "../src/lib/place-summary.ts";
 import { inferCategoryByKeywords } from "../src/lib/place-classifier.ts";
 import { buildAddressSearchQueries } from "../src/lib/geocode.ts";
+import {
+  formatItineraryText,
+  generateItineraryIcs,
+} from "../src/lib/export-itinerary.ts";
 
 test("parseTimeToMinutes & formatMinutesToTime roundtrip", () => {
   assert.equal(parseTimeToMinutes("09:30"), 570);
@@ -257,4 +261,71 @@ test("validateScheduledItem skips unlocated warning for custom blank time blocks
     dailyEndTime: "21:00",
   });
   assert.equal(warnings.length, 0);
+});
+
+test("export-itinerary formats readable text and valid ICS calendar events", () => {
+  const trip = {
+    id: "t1",
+    room_code: "TNN123",
+    title: "台南美食 2 天行",
+    destination: "台南",
+    start_date: "2026-12-21",
+    end_date: "2026-12-22",
+    daily_start_time: "09:30",
+    daily_end_time: "21:00",
+    transport_mode: "transit" as const,
+    pace: "balanced" as const,
+    hotel_name: null,
+    hotel_lat: null,
+    hotel_lng: null,
+    created_at: "2026-12-19T00:00:00Z",
+  };
+  const items = [
+    {
+      id: "i1",
+      trip_id: "t1",
+      place_id: "p1",
+      day_number: 1,
+      sort_order: 0,
+      start_time: "18:00",
+      end_time: "19:30",
+      travel_mins_from_prev: 0,
+      travel_km_from_prev: 0,
+      ai_note: "晚餐首選",
+      warnings: [],
+      is_locked: true,
+      place: {
+        id: "p1",
+        trip_id: "t1",
+        name: "碳佐麻里",
+        category: "restaurant" as const,
+        address: "台南市安平區府前路二段630號",
+        lat: 22.99,
+        lng: 120.18,
+        geo_precision: "exact" as const,
+        opening_hours: {},
+        closed_days: [],
+        stay_duration_mins: 90,
+        highlights: "• 台南燒肉名店",
+        recommend_reason: "建議先訂位",
+        source_type: "ig_reel" as const,
+        source_url: null,
+        added_by: "小明",
+        must_go: true,
+        votes: 2,
+        created_at: "2026-12-19T00:00:00Z",
+      },
+    },
+  ];
+
+  const text = formatItineraryText(trip, items);
+  assert.ok(text.includes("行前預約 / 排隊提醒"));
+  assert.ok(text.includes("碳佐麻里"));
+  assert.ok(text.includes("[已鎖定]"));
+
+  const ics = generateItineraryIcs(trip, items);
+  assert.ok(ics.includes("BEGIN:VCALENDAR"));
+  assert.ok(ics.includes("DTSTART:20261221T180000"));
+  assert.ok(ics.includes("DTEND:20261221T193000"));
+  assert.ok(ics.includes("SUMMARY:[D1] 碳佐麻里"));
 });

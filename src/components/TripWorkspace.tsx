@@ -26,8 +26,9 @@ import ItineraryPanel, {
 } from "@/components/ItineraryPanel";
 import QuickImportModal from "@/components/QuickImportModal";
 import IntegrationModal from "@/components/IntegrationModal";
+import ExportItineraryModal from "@/components/ExportItineraryModal";
 import { LineDogMark } from "@/components/RollingDogScene";
-import { isCustomTimeBlock } from "@/lib/schedule-validator";
+import { getTripDayCount, isCustomTimeBlock } from "@/lib/schedule-validator";
 
 const TravelMap = dynamic(() => import("@/components/TravelMap"), {
   ssr: false,
@@ -58,6 +59,8 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
 
   const [showImport, setShowImport] = useState(false);
   const [showIntegration, setShowIntegration] = useState(false);
+  const [showExport, setShowExport] = useState(false);
+  const [prefsOpenSignal, setPrefsOpenSignal] = useState(0);
   const [generating, setGenerating] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [overallTip, setOverallTip] = useState<string | null>(null);
@@ -189,6 +192,9 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
     });
     if (res.ok) {
       await fetchTrip();
+      if ("start_date" in patch || "end_date" in patch) {
+        showToast("已更新旅程天數與日期");
+      }
     }
   }
 
@@ -358,11 +364,20 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#4E4B44] tabular-nums">
-              <span className="inline-flex items-center gap-1 font-medium">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("itinerary");
+                  setPrefsOpenSignal((n) => n + 1);
+                }}
+                title="點擊調整旅程日期與天數"
+                className="inline-flex items-center gap-1 font-medium hover:text-[#00853E] transition cursor-pointer"
+              >
                 <MapPin className="w-3 h-3 text-[#00853E]" />
                 {trip.destination} · {trip.start_date.slice(5).replace("-", "/")}–
-                {trip.end_date.slice(5).replace("-", "/")}
-              </span>
+                {trip.end_date.slice(5).replace("-", "/")}（
+                {getTripDayCount(trip.start_date, trip.end_date)} 天）
+              </button>
               <span className="hidden md:inline-flex items-center gap-1 text-[#68645B]">
                 <Users className="w-3 h-3" />
                 {members.map((m) => m.nickname).join("、") || nickname}
@@ -513,7 +528,9 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
                 onUpdateTripSettings={handleUpdateTripSettings}
                 onReorder={handleReorder}
                 onAddCustomBlock={handleAddCustomBlock}
+                onOpenExport={() => setShowExport(true)}
                 onSwitchToPool={() => setMode("pool")}
+                prefsOpenSignal={prefsOpenSignal}
               />
             )}
           </div>
@@ -594,6 +611,14 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
           tripTitle={trip.title}
           nickname={nickname}
           onClose={() => setShowIntegration(false)}
+        />
+      )}
+
+      {showExport && (
+        <ExportItineraryModal
+          trip={trip}
+          itinerary={itinerary}
+          onClose={() => setShowExport(false)}
         />
       )}
     </div>

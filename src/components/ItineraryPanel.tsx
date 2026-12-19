@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowDown,
@@ -8,10 +8,12 @@ import {
   Car,
   Check,
   Clock,
+  Download,
   Footprints,
   Loader2,
   Lock,
   LockOpen,
+  Minus,
   Navigation,
   Plus,
   SlidersHorizontal,
@@ -97,7 +99,9 @@ interface ItineraryPanelProps {
     note?: string;
     is_locked?: boolean;
   }) => Promise<void>;
+  onOpenExport: () => void;
   onSwitchToPool: () => void;
+  prefsOpenSignal?: number;
 }
 
 export default function ItineraryPanel({
@@ -115,10 +119,26 @@ export default function ItineraryPanel({
   onUpdateTripSettings,
   onReorder,
   onAddCustomBlock,
+  onOpenExport,
   onSwitchToPool,
+  prefsOpenSignal = 0,
 }: ItineraryPanelProps) {
   const [extraPrefs, setExtraPrefs] = useState("");
   const [showPrefs, setShowPrefs] = useState(false);
+
+  useEffect(() => {
+    if (prefsOpenSignal > 0) setShowPrefs(true);
+  }, [prefsOpenSignal]);
+
+  async function adjustDayCount(delta: -1 | 1) {
+    const nextDays = Math.max(1, Math.min(21, dayCount + delta));
+    if (nextDays === dayCount) return;
+    const endIso = getDateForTripDay(trip.start_date, nextDays);
+    if (typeof activeDay === "number" && activeDay > nextDays) {
+      onSelectDay("all");
+    }
+    await onUpdateTripSettings({ end_date: endIso });
+  }
   const [addingPlaceId, setAddingPlaceId] = useState("");
   const [editingTimeId, setEditingTimeId] = useState<string | null>(null);
   const [draftStart, setDraftStart] = useState("");
@@ -321,21 +341,32 @@ export default function ItineraryPanel({
             <TransportIcon className="w-3.5 h-3.5 text-[#00853E]" />
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {lockedCount > 0 && (
               <span
                 title="重新 AI 排程時會固定保留這些預約時段"
                 className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#FFF2D6] border border-[#F5D38E] text-[#8F4D00] text-[11px] font-bold tabular-nums"
               >
                 <Lock className="w-3 h-3" />
-                {lockedCount} 已鎖定
+                {lockedCount}
               </span>
+            )}
+            {itinerary.length > 0 && (
+              <button
+                type="button"
+                onClick={onOpenExport}
+                title="匯出行程（文字 / 行事曆 / PDF）"
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-full border border-[#E6E1D6] bg-white hover:bg-[#F3EFE8] text-[#181816] text-xs font-bold transition cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-[#00853E]" />
+                匯出
+              </button>
             )}
             <button
               type="button"
               disabled={generating || places.length === 0}
               onClick={() => onGenerate(extraPrefs)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#00853E] hover:bg-[#006E33] disabled:opacity-50 text-white text-xs font-bold shadow-[0_4px_12px_rgba(0,133,62,0.24)] cursor-pointer transition"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#00853E] hover:bg-[#006E33] disabled:opacity-50 text-white text-xs font-bold shadow-[0_4px_12px_rgba(0,133,62,0.24)] cursor-pointer transition"
             >
               {generating ? (
                 <>
@@ -352,9 +383,72 @@ export default function ItineraryPanel({
           </div>
         </div>
 
-        {/* Visual Pill Settings Drawer (less stiff than dropdowns) */}
+        {/* Visual Pill Settings Drawer (includes Trip Dates / Day Count adjuster!) */}
         {showPrefs && (
           <div className="animate-dialog-enter p-3.5 rounded-2xl bg-[#FAF8F4] border border-[#E6E1D6] space-y-3 text-xs">
+            {/* Trip Dates & Quick Day-Count Adjuster */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[11px] font-bold text-[#4E4B44]">
+                  旅程日期（共 {dayCount} 天）
+                </span>
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={dayCount <= 1}
+                    onClick={() => adjustDayCount(-1)}
+                    aria-label="減少一天"
+                    className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-white border border-[#E6E1D6] hover:border-[#181816] disabled:opacity-35 text-[11px] font-bold cursor-pointer"
+                  >
+                    <Minus className="w-3 h-3" />1 天
+                  </button>
+                  <button
+                    type="button"
+                    disabled={dayCount >= 21}
+                    onClick={() => adjustDayCount(1)}
+                    aria-label="增加一天"
+                    className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-white border border-[#E6E1D6] hover:border-[#00853E] text-[#006E33] disabled:opacity-35 text-[11px] font-bold cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />1 天
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  type="date"
+                  aria-label="出發日期"
+                  value={trip.start_date}
+                  onChange={(e) => {
+                    const nextStart = e.target.value;
+                    if (!nextStart) return;
+                    const nextEnd =
+                      nextStart > trip.end_date ? nextStart : trip.end_date;
+                    onUpdateTripSettings({
+                      start_date: nextStart,
+                      end_date: nextEnd,
+                    });
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#E6E1D6] bg-white text-xs tabular-nums"
+                />
+                <input
+                  type="date"
+                  aria-label="回程日期"
+                  value={trip.end_date}
+                  min={trip.start_date}
+                  onChange={(e) => {
+                    const nextEnd = e.target.value;
+                    if (!nextEnd) return;
+                    const nextDays = getTripDayCount(trip.start_date, nextEnd);
+                    if (typeof activeDay === "number" && activeDay > nextDays) {
+                      onSelectDay("all");
+                    }
+                    onUpdateTripSettings({ end_date: nextEnd });
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#E6E1D6] bg-white text-xs tabular-nums"
+                />
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <span className="block text-[11px] font-bold text-[#4E4B44] mb-1">
