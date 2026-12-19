@@ -123,6 +123,7 @@ export default function PlacePoolPanel({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [editCategory, setEditCategory] = useState<PlaceCategory>("attraction");
+  const [editAddress, setEditAddress] = useState("");
   const [editClosedDays, setEditClosedDays] = useState<DayOfWeek[]>([]);
   const [editStayMins, setEditStayMins] = useState(90);
   const [editDefaultHours, setEditDefaultHours] = useState("");
@@ -145,6 +146,7 @@ export default function PlacePoolPanel({
     setEditingId(place.id);
     setConfirmDeleteId(null);
     setEditCategory(place.category || "attraction");
+    setEditAddress(place.address || "");
     setEditClosedDays(place.closed_days || []);
     setEditStayMins(place.stay_duration_mins || 90);
     const firstHour = Object.values(place.opening_hours || {}).find(
@@ -171,6 +173,7 @@ export default function PlacePoolPanel({
 
     await onUpdatePlace(place.id, {
       category: editCategory,
+      address: editAddress.trim() || null,
       closed_days: editClosedDays,
       stay_duration_mins: editStayMins,
       opening_hours: openingHours,
@@ -447,9 +450,9 @@ export default function PlacePoolPanel({
                     </span>
                   )}
                   {place.address && (
-                    <span className="inline-flex items-center gap-0.5 text-[#68645B] max-w-[180px] truncate">
-                      <MapPin className="w-3 h-3 shrink-0" />
-                      <span className="truncate">{place.address}</span>
+                    <span className="inline-flex items-start gap-1 text-[#545049] w-full pt-0.5 leading-snug">
+                      <MapPin className="w-3 h-3 shrink-0 mt-0.5 text-[#00853E]" />
+                      <span className="break-words">{place.address}</span>
                     </span>
                   )}
                 </div>
@@ -587,6 +590,30 @@ export default function PlacePoolPanel({
                           }
                         )}
                       </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="font-semibold text-[#545049]">
+                          地址（貼上地址儲存後將自動重新定位）
+                        </label>
+                        <a
+                          href={gmapsUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#00853E] hover:underline"
+                        >
+                          去 Google Maps 複製
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      </div>
+                      <input
+                        type="text"
+                        value={editAddress}
+                        onChange={(e) => setEditAddress(e.target.value)}
+                        placeholder="例：700台南市中西區民族路二段212號"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#E5E1D8] bg-white text-xs text-[#181816]"
+                      />
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5">

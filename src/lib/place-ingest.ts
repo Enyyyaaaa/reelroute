@@ -79,7 +79,7 @@ export async function ingestPlacesForTrip(params: {
       continue;
     }
 
-    // 3-layer zero-cost geocoding
+    // 3-layer zero-cost geocoding (prefer explicit address when provided)
     const geo = await resolvePlaceLocation({
       name: cleanName,
       destination: trip.destination,
@@ -87,6 +87,7 @@ export async function ingestPlacesForTrip(params: {
       areaHint: item.area_hint,
       aiLat: item.lat,
       aiLng: item.lng,
+      preferAddress: Boolean(item.address && item.address.trim().length > 4),
     });
 
     const insertRow = {

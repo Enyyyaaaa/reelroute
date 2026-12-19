@@ -88,9 +88,33 @@ async function queryPhoton(query: string): Promise<{
 }
 
 /**
+ * Clean a pasted Google Maps address (e.g. "700台南市中西區民族路二段212號")
+ * into progressive OSM-friendly queries: [cleaned full address, street-level fallback].
+ */
+export function buildAddressSearchQueries(rawAddress: string): string[] {
+  const cleaned = rawAddress
+    .replace(/^[\s〒]?\d{3,6}[-\s]?/, "") // strip leading TW/JP postal codes like 700 / 106-0032
+    .replace(/^(台灣|臺灣|中華民國|日本)\s*/, "")
+    .replace(/(\d+樓.*|B\d+.*|\d+F.*)$/i, "")
+    .trim();
+
+  if (!cleaned) return [];
+
+  const queries = [cleaned];
+  // OSM often indexes street+district even if exact house number ("212號") is missing
+  const withoutNumber = cleaned
+    .replace(/\d+(?:之\d+)?(?:-\d+)?號.*$/, "")
+    .trim();
+  if (withoutNumber && withoutNumber !== cleaned && withoutNumber.length >= 4) {
+    queries.push(withoutNumber);
+  }
+  return Array.from(new Set(queries));
+}
+
+/**
  * 3-layer zero-cost geocoding strategy:
- * L1: Exact place name + destination via OSM Nominatim / Photon
- * L2: Address or area_hint + destination via OSM (marked "approximate")
+ * L1: Explicit address (if user pasted one) or Exact place name + destination via OSM Nominatim / Photon
+ * L2: Address / street fallback or area_hint + destination via OSM (marked "approximate")
  * L3: AI-provided reference lat/lng (marked "approximate") or "unlocated"
  */
 export async function resolvePlaceLocation(params: {
@@ -100,8 +124,35 @@ export async function resolvePlaceLocation(params: {
   areaHint?: string | null;
   aiLat?: number | null;
   aiLng?: number | null;
+  preferAddress?: boolean;
 }): Promise<GeocodeResult> {
-  const { name, destination, address, areaHint, aiLat, aiLng } = params;
+  const {
+    name,
+    destination,
+    address,
+    areaHint,
+    aiLat,
+    aiLng,
+    preferAddress = false,
+  } = params;
+
+  const addressQueries = address ? buildAddressSearchQueries(address) : [];
+
+  // When user explicitly entered/updated an address, geocode the address first!
+  if (preferAddress && addressQueries.length > 0) {
+    for (let i = 0; i < addressQueries.length; i++) {
+      const q = addressQueries[i];
+      const res = (await queryNominatim(q)) || (await queryPhoton(q));
+      if (res) {
+        return {
+          lat: res.lat,
+          lng: res.lng,
+          address: address || res.display_name,
+          precision: i === 0 ? "exact" : "approximate",
+        };
+      }
+    }
+  }
 
   // Layer 1: Place name + destination
   const primaryQuery = `${name} ${destination}`.trim();
@@ -125,9 +176,9 @@ export async function resolvePlaceLocation(params: {
     };
   }
 
-  // Layer 2: Address or nearby landmark/district + destination
+  // Layer 2: Address (full & street-level) or nearby landmark/district + destination
   const secondaryCandidates = [
-    address ? `${address}` : "",
+    ...addressQueries,
     areaHint ? `${areaHint} ${destination}` : "",
   ].filter((q) => q.trim().length > 0);
 

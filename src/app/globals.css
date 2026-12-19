@@ -67,9 +67,9 @@ textarea:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Playful handwritten font for the cover ReelRoute wordmark */
+/* Elegant calligraphic handwritten font for the cover ReelRoute wordmark */
 .font-handwriting {
-  font-family: "Reenie Beanie", "Bradley Hand", "Marker Felt", cursive;
+  font-family: "Charmonman", "Snell Roundhand", "Bradley Hand", cursive;
 }
 
 /* Refined modal entrance animation (180ms exponential ease-out) */

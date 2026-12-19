@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { resolvePlaceLocation } from "@/lib/geocode";
 
 export async function PATCH(
   request: NextRequest,
@@ -13,7 +14,7 @@ export async function PATCH(
 
     const { data: trip } = await supabase
       .from("trips")
-      .select("id")
+      .select("id, destination")
       .eq("room_code", code)
       .single();
 
@@ -40,6 +41,37 @@ export async function PATCH(
     const patch: Record<string, unknown> = {};
     for (const key of allowedFields) {
       if (key in body) patch[key] = body[key];
+    }
+
+    // If user updated the address (without manually supplying lat/lng), auto-geocode from the address!
+    if (
+      typeof body.address === "string" &&
+      body.address.trim().length > 0 &&
+      !("lat" in body) &&
+      !("lng" in body)
+    ) {
+      const { data: currPlace } = await supabase
+        .from("places")
+        .select("name, address")
+        .eq("id", placeId)
+        .eq("trip_id", trip.id)
+        .single();
+
+      const nextAddress = body.address.trim();
+      patch.address = nextAddress;
+      if (nextAddress !== (currPlace?.address || "")) {
+        const geo = await resolvePlaceLocation({
+          name: String(body.name || currPlace?.name || ""),
+          destination: String(trip.destination || ""),
+          address: nextAddress,
+          preferAddress: true,
+        });
+        if (geo.lat !== null && geo.lng !== null) {
+          patch.lat = geo.lat;
+          patch.lng = geo.lng;
+          patch.geo_precision = geo.precision;
+        }
+      }
     }
 
     if ("increment_vote" in body && body.increment_vote) {

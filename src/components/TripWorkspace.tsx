@@ -139,6 +139,9 @@ export default function TripWorkspace({ roomCode }: { roomCode: string }) {
     });
     if (res.ok) {
       await fetchTrip();
+      if ("address" in patch && patch.address) {
+        showToast("已儲存地址並自動重新定位");
+      }
     }
   }
 

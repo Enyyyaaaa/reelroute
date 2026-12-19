@@ -18,6 +18,7 @@ import {
 import { decodeHtmlEntities } from "../src/lib/url-fetch.ts";
 import { parsePlaceSummary } from "../src/lib/place-summary.ts";
 import { inferCategoryByKeywords } from "../src/lib/place-classifier.ts";
+import { buildAddressSearchQueries } from "../src/lib/geocode.ts";
 
 test("parseTimeToMinutes & formatMinutesToTime roundtrip", () => {
   assert.equal(parseTimeToMinutes("09:30"), 570);
@@ -230,4 +231,11 @@ test("inferCategoryByKeywords classifies historic buildings, food, cafes, and sh
   assert.equal(inferCategoryByKeywords("Koffee Mameya"), "cafe");
   assert.equal(inferCategoryByKeywords("林百貨"), "shopping");
   assert.equal(inferCategoryByKeywords("煙波大飯店"), "hotel");
+});
+
+test("buildAddressSearchQueries strips postal codes and generates street-level fallback", () => {
+  assert.deepEqual(
+    buildAddressSearchQueries("700台南市中西區民族路二段212號"),
+    ["台南市中西區民族路二段212號", "台南市中西區民族路二段"]
+  );
 });
