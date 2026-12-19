@@ -67,9 +67,9 @@ textarea:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Warm monoline handwriting font for the cover ReelRoute wordmark */
+/* Editorial calligraphic handwriting font for the cover ReelRoute wordmark */
 .font-handwriting {
-  font-family: "Caveat", "Marker Felt", "Bradley Hand", "Segoe Print", cursive;
+  font-family: "Corinthia", "Snell Roundhand", "Brush Script MT", cursive;
 }
 
 /* Refined modal entrance animation (180ms exponential ease-out) */
