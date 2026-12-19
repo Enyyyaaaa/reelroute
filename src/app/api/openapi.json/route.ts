@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolvePublicAppUrl } from "@/lib/app-url";
 
 /**
  * Standard OpenAPI 3.1 specification for Meta Muse Custom Connector (or any AI Agent).
  * Users can paste `https://<your-domain>/api/openapi.json` into Meta Muse to connect this platform!
  */
 export async function GET(request: NextRequest) {
-  const origin =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    request.nextUrl.origin ||
-    "http://localhost:3000";
+  const origin = resolvePublicAppUrl(request.nextUrl.origin);
 
   const spec = {
     openapi: "3.1.0",

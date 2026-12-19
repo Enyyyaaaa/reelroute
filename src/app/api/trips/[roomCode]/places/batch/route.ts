@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { ingestPlacesForTrip } from "@/lib/place-ingest";
+import { resolvePublicAppUrl } from "@/lib/app-url";
 import type { ExtractedPlaceInput, Trip } from "@/types/travel";
 
 /**
@@ -47,11 +48,7 @@ export async function POST(
       addedBy: body.added_by?.trim() || "Meta Muse",
     });
 
-    const appUrl = (
-      process.env.NEXT_PUBLIC_APP_URL ||
-      request.nextUrl.origin ||
-      "http://localhost:3000"
-    ).replace(/\/$/, "");
+    const appUrl = resolvePublicAppUrl(request.nextUrl.origin);
 
     return NextResponse.json(
       {

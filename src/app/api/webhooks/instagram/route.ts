@@ -4,6 +4,7 @@ import { extractPlacesWithGemini } from "@/lib/gemini";
 import { ingestPlacesForTrip } from "@/lib/place-ingest";
 import { extractFirstUrl, fetchUrlContext } from "@/lib/url-fetch";
 import { parsePlaceSummary } from "@/lib/place-summary";
+import { resolvePublicAppUrl } from "@/lib/app-url";
 import {
   downloadInstagramMedia,
   extractTemplateAttachmentData,
@@ -17,11 +18,8 @@ import type { SourceType, Trip, TripMember } from "@/types/travel";
 
 export const maxDuration = 60;
 
-function getAppUrl(): string {
-  return (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(
-    /\/$/,
-    ""
-  );
+function getAppUrl(requestOrigin?: string): string {
+  return resolvePublicAppUrl(requestOrigin);
 }
 
 /**
@@ -89,6 +87,8 @@ export async function POST(request: NextRequest) {
 
   console.log("[IG Webhook] 可處理訊息數：", events.length);
 
+  const requestOrigin = request.nextUrl.origin;
+
   if (events.length > 0) {
     after(async () => {
       for (const { event, entryId } of events) {
@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
             hasText: Boolean(event.message?.text),
             attachmentsCount: event.message?.attachments?.length ?? 0,
           });
-          await handleInstagramEvent(event, entryId);
+          await handleInstagramEvent(event, entryId, requestOrigin);
         } catch (err) {
           console.error("[IG Webhook] 處理事件失敗：", err);
           if (event.sender?.id) {
@@ -120,7 +120,8 @@ export async function POST(request: NextRequest) {
 
 async function handleInstagramEvent(
   event: IgMessagingEvent,
-  entryId?: string
+  entryId?: string,
+  requestOrigin?: string
 ) {
   const senderId = event.sender?.id;
   const botAccountId = event.recipient?.id || entryId;
@@ -135,7 +136,7 @@ async function handleInstagramEvent(
   if (text && attachments.length === 0) {
     const cmd = parseBotCommand(text);
     if (cmd) {
-      await handleCommand(senderId, cmd, botAccountId);
+      await handleCommand(senderId, cmd, botAccountId, requestOrigin);
       return;
     }
   }
@@ -154,7 +155,7 @@ async function handleInstagramEvent(
   if (!member) {
     await sendInstagramReply(
       senderId,
-      `哈囉！你還沒綁定旅遊房間喔 ✈️\n\n請先到網站建立或開啟旅程：\n${getAppUrl()}\n\n拿到 6 碼房間碼後，傳送：\n「綁定 房間碼 你的暱稱」\n例如：綁定 TYO482 小明\n綁定後就可以直接分享 IG Reels 給我自動整理景點囉！`,
+      `哈囉！你還沒綁定旅遊房間喔 ✈️\n\n請先到網站建立或開啟旅程：\n${getAppUrl(requestOrigin)}\n\n拿到 6 碼房間碼後，傳送：\n「綁定 房間碼 你的暱稱」\n例如：綁定 TYO482 小明\n綁定後就可以直接分享 IG Reels 給我自動整理景點囉！`,
       botAccountId
     );
     return;
@@ -348,7 +349,9 @@ async function handleInstagramEvent(
     lines.push(`🔥 ${p.name}（旅伴已推過，票數 +1 → ${p.votes} 票！）`);
   }
 
-  lines.push(`\n🗺️ 查看地圖與排行程：\n${getAppUrl()}/trips/${trip.room_code}`);
+  lines.push(
+    `\n🗺️ 查看地圖與排行程：\n${getAppUrl(requestOrigin)}/trips/${trip.room_code}`
+  );
 
   await sendInstagramReply(senderId, lines.join("\n"), botAccountId);
 }
@@ -356,7 +359,8 @@ async function handleInstagramEvent(
 async function handleCommand(
   senderId: string,
   cmd: NonNullable<ReturnType<typeof parseBotCommand>>,
-  botAccountId?: string
+  botAccountId?: string,
+  requestOrigin?: string
 ) {
   const supabase = getSupabaseAdmin();
 
@@ -391,7 +395,7 @@ async function handleCommand(
 
     await sendInstagramReply(
       senderId,
-      `📌 目前綁定旅程：【${active.trips.title}】\n房間碼：${active.trips.room_code}\n你的暱稱：${active.nickname}\n🗺️ 平台連結：${getAppUrl()}/trips/${active.trips.room_code}`,
+      `📌 目前綁定旅程：【${active.trips.title}】\n房間碼：${active.trips.room_code}\n你的暱稱：${active.nickname}\n🗺️ 平台連結：${getAppUrl(requestOrigin)}/trips/${active.trips.room_code}`,
       botAccountId
     );
     return;
@@ -449,7 +453,7 @@ async function handleCommand(
 
   await sendInstagramReply(
     senderId,
-    `✅ 成功${cmd.type === "bind" ? "綁定" : "切換至"}【${trip.title}】(${trip.room_code})！\n\n現在滑到任何想去的 IG Reels、貼文截圖或 Threads 連結，直接傳給我就能自動整理進景點池囉 ✨\n🗺️ ${getAppUrl()}/trips/${trip.room_code}`,
+    `✅ 成功${cmd.type === "bind" ? "綁定" : "切換至"}【${trip.title}】(${trip.room_code})！\n\n現在滑到任何想去的 IG Reels、貼文截圖或 Threads 連結，直接傳給我就能自動整理進景點池囉 ✨\n🗺️ ${getAppUrl(requestOrigin)}/trips/${trip.room_code}`,
     botAccountId
   );
 }
