@@ -266,7 +266,7 @@ export default function HomeClient() {
           </div>
 
           {/* Handwritten Editorial Wordmark */}
-          <h1 className="font-handwriting text-7xl sm:text-8xl font-bold tracking-normal leading-[1.02] text-[#181816]">
+          <h1 className="font-handwriting text-7xl sm:text-8xl font-normal tracking-normal leading-[0.95] text-[#181816]">
             Reel<span className="text-[#008F44]">Route</span>
           </h1>
 
