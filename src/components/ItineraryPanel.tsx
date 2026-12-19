@@ -19,6 +19,7 @@ import {
   Star,
   TrainFront,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   CATEGORY_META,
@@ -566,160 +567,184 @@ export default function ItineraryPanel({
                                   : "bg-white border-[#E6E1D6] hover:border-[#CFC9BC]"
                             }`}
                           >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-start gap-2.5 min-w-0">
+                            {/* Band 1: Stop Index + Time Pill + Category on left, Single Lock Toggle on right */}
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                                 <span
-                                  className="w-6 h-6 rounded-full text-white text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0 mt-0.5"
+                                  className="w-6 h-6 rounded-full text-white text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0"
                                   style={{ backgroundColor: color }}
                                 >
                                   {idx + 1}
                                 </span>
-
-                                <div className="min-w-0 space-y-1">
-                                  {/* Highlighted Key Row: Time (editable when locked) + Category + Must-Go */}
-                                  <div
-                                    className="flex flex-wrap items-center gap-1.5"
-                                    onClick={(e) => {
-                                      if (editingTimeId === item.id) e.stopPropagation();
-                                    }}
-                                  >
-                                    {editingTimeId === item.id ? (
-                                      <div
-                                        className="inline-flex items-center gap-1 bg-[#FFF2D6] border border-[#F0A036] px-1.5 py-0.5 rounded-lg"
-                                        onClick={(e) => e.stopPropagation()}
-                                      >
-                                        <input
-                                          type="time"
-                                          value={draftStart}
-                                          onChange={(e) => setDraftStart(e.target.value)}
-                                          className="bg-white border border-[#E6E1D6] rounded px-1 py-0.5 text-[11px] font-mono tabular-nums"
-                                        />
-                                        <span className="text-[11px] text-[#8F4D00]">–</span>
-                                        <input
-                                          type="time"
-                                          value={draftEnd}
-                                          onChange={(e) => setDraftEnd(e.target.value)}
-                                          className="bg-white border border-[#E6E1D6] rounded px-1 py-0.5 text-[11px] font-mono tabular-nums"
-                                        />
-                                        <button
-                                          type="button"
-                                          onClick={() => saveLockedTime(item)}
-                                          aria-label="套用預約時間"
-                                          className="p-1 rounded bg-[#00853E] text-white cursor-pointer"
-                                        >
-                                          <Check className="w-3 h-3" />
-                                        </button>
-                                      </div>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setDraftStart(item.start_time);
-                                          setDraftEnd(item.end_time);
-                                          setEditingTimeId(item.id);
-                                        }}
-                                        title="點擊修改並鎖定預約時間"
-                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono tabular-nums text-[11px] font-bold transition cursor-pointer ${
-                                          item.is_locked
-                                            ? "bg-[#FFF2D6] text-[#8F4D00] border border-[#F5D38E] hover:bg-[#FFE6B3]"
-                                            : "bg-[#F3EFE8] text-[#181816] hover:bg-[#E6E1D6]"
-                                        }`}
-                                      >
-                                        <Clock className="w-3 h-3" />
-                                        {item.start_time}–{item.end_time}
-                                      </button>
-                                    )}
-                                    <span
-                                      className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full"
-                                      style={{
-                                        backgroundColor: meta.bg,
-                                        color: meta.color,
-                                      }}
-                                    >
-                                      <CategoryIcon
-                                        category={p.category}
-                                        className="w-3 h-3"
-                                      />
-                                      {meta.label}
-                                    </span>
-                                    {p.must_go && (
-                                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#FFF2D6] text-[#9A5300] text-[10px] font-bold">
-                                        <Star
-                                          className="w-2.5 h-2.5"
-                                          fill="currentColor"
-                                        />
-                                        必去
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  {/* Venue Name + Quick Navigation Pill */}
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-bold text-[15px] text-[#181816] leading-snug">
-                                      {p.name}
-                                    </span>
-                                    <a
-                                      href={gmapsUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#E6F6EC] hover:bg-[#D2F0DE] text-[#006E33] text-[11px] font-bold transition"
-                                    >
-                                      <Navigation className="w-2.5 h-2.5" />
-                                      導航
-                                    </a>
-                                  </div>
-
-                                  {/* Concise AI Rationale */}
-                                  {item.ai_note && (
-                                    <p className="text-xs text-[#4E4B44] leading-snug">
-                                      {item.ai_note}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-
-                              {/* Lock Toggle + Compact Reorder Controls */}
-                              <div
-                                className="flex items-center gap-1 shrink-0"
-                                onClick={(e) => e.stopPropagation()}
-                              >
                                 <button
                                   type="button"
-                                  title={
-                                    item.is_locked
-                                      ? "點擊解除鎖定（目前重新 AI 排程時會固定此時段）"
-                                      : "鎖定此時段（預約餐廳／固定活動，AI 重排不會移動）"
-                                  }
-                                  aria-label={
-                                    item.is_locked ? "解除鎖定時段" : "鎖定時段"
-                                  }
-                                  aria-pressed={Boolean(item.is_locked)}
-                                  disabled={reordering}
-                                  onClick={() => toggleLock(item)}
-                                  className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-bold transition cursor-pointer ${
-                                    item.is_locked
-                                      ? "bg-[#FFF2D6] border-[#F0A036] text-[#8F4D00] hover:bg-[#FFE6B3]"
-                                      : "border-[#E6E1D6] text-[#68645B] hover:border-[#F0A036] hover:text-[#8F4D00]"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (editingTimeId === item.id) {
+                                      setEditingTimeId(null);
+                                    } else {
+                                      setDraftStart(item.start_time);
+                                      setDraftEnd(item.end_time);
+                                      setEditingTimeId(item.id);
+                                    }
+                                  }}
+                                  title="點擊修改並鎖定預約時間"
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono tabular-nums text-[11px] font-bold transition cursor-pointer ${
+                                    editingTimeId === item.id
+                                      ? "bg-[#F0A036] text-[#181816]"
+                                      : item.is_locked
+                                        ? "bg-[#FFF2D6] text-[#8F4D00] border border-[#F5D38E] hover:bg-[#FFE6B3]"
+                                        : "bg-[#F3EFE8] text-[#181816] hover:bg-[#E6E1D6]"
                                   }`}
                                 >
-                                  {item.is_locked ? (
-                                    <>
-                                      <Lock className="w-3 h-3" />
-                                      <span>已鎖</span>
-                                    </>
-                                  ) : (
-                                    <LockOpen className="w-3 h-3" />
-                                  )}
+                                  <Clock className="w-3 h-3" />
+                                  {item.start_time}–{item.end_time}
                                 </button>
+                                <span
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full"
+                                  style={{
+                                    backgroundColor: meta.bg,
+                                    color: meta.color,
+                                  }}
+                                >
+                                  <CategoryIcon
+                                    category={p.category}
+                                    className="w-3 h-3"
+                                  />
+                                  {meta.label}
+                                </span>
+                                {p.must_go && (
+                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#FFF2D6] text-[#9A5300] text-[10px] font-bold">
+                                    <Star
+                                      className="w-2.5 h-2.5"
+                                      fill="currentColor"
+                                    />
+                                    必去
+                                  </span>
+                                )}
+                              </div>
+
+                              <button
+                                type="button"
+                                title={
+                                  item.is_locked
+                                    ? "點擊解除鎖定（目前重新 AI 排程時會固定此時段）"
+                                    : "鎖定此時段（預約餐廳／固定活動，AI 重排不會移動）"
+                                }
+                                aria-label={
+                                  item.is_locked ? "解除鎖定時段" : "鎖定時段"
+                                }
+                                aria-pressed={Boolean(item.is_locked)}
+                                disabled={reordering}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleLock(item);
+                                }}
+                                className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer ${
+                                  item.is_locked
+                                    ? "bg-[#FFF2D6] border-[#F0A036] text-[#8F4D00] hover:bg-[#FFE6B3]"
+                                    : "bg-white border-[#E6E1D6] text-[#545049] hover:border-[#F0A036] hover:text-[#8F4D00]"
+                                }`}
+                              >
+                                {item.is_locked ? (
+                                  <>
+                                    <Lock className="w-3 h-3" />
+                                    <span>已鎖定</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <LockOpen className="w-3 h-3" />
+                                    <span>鎖定</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+
+                            {/* Dedicated Full-Width Inline Time Editor (never collides with lock or reorder buttons) */}
+                            {editingTimeId === item.id && (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="animate-dialog-enter mt-2.5 p-2.5 rounded-xl bg-[#FFF6E3] border border-[#F0A036] flex flex-wrap items-center justify-between gap-2"
+                              >
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    type="time"
+                                    aria-label="預約開始時間"
+                                    value={draftStart}
+                                    onChange={(e) => setDraftStart(e.target.value)}
+                                    className="px-2 py-1 rounded-lg border border-[#E6E1D6] bg-white text-xs font-mono tabular-nums text-[#181816]"
+                                  />
+                                  <span className="text-xs font-bold text-[#8F4D00]">
+                                    –
+                                  </span>
+                                  <input
+                                    type="time"
+                                    aria-label="預約結束時間"
+                                    value={draftEnd}
+                                    onChange={(e) => setDraftEnd(e.target.value)}
+                                    className="px-2 py-1 rounded-lg border border-[#E6E1D6] bg-white text-xs font-mono tabular-nums text-[#181816]"
+                                  />
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => saveLockedTime(item)}
+                                    disabled={reordering}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00853E] hover:bg-[#006E33] text-white text-xs font-bold transition cursor-pointer"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    套用鎖定
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingTimeId(null)}
+                                    aria-label="取消編輯時間"
+                                    className="p-1 rounded-lg text-[#68645B] hover:bg-[#F3EFE8] hover:text-[#181816] transition cursor-pointer"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Band 2: Venue Name + Navigation + Concise Rationale */}
+                            <div className="mt-2 pl-8 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-bold text-[15px] text-[#181816] leading-snug">
+                                  {p.name}
+                                </span>
+                                <a
+                                  href={gmapsUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#E6F6EC] hover:bg-[#D2F0DE] text-[#006E33] text-[11px] font-bold transition"
+                                >
+                                  <Navigation className="w-2.5 h-2.5" />
+                                  導航
+                                </a>
+                              </div>
+
+                              {item.ai_note && (
+                                <p className="text-xs text-[#4E4B44] leading-snug">
+                                  {item.ai_note}
+                                </p>
+                              )}
+                            </div>
+
+                            {/* Band 3: Aligned Bottom Reorder & Day-Switch Strip */}
+                            <div
+                              className="mt-2.5 pt-2 border-t border-[#F3EFE8] pl-8 flex items-center justify-between gap-2"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
                                   title="往上移"
                                   aria-label="往上移"
                                   disabled={idx === 0 || reordering}
                                   onClick={() => moveStop(item, -1)}
-                                  className="p-1.5 rounded-lg border border-[#E6E1D6] disabled:opacity-25 hover:bg-[#F3EFE8] transition cursor-pointer"
+                                  className="p-1 rounded-lg border border-[#E6E1D6] bg-white disabled:opacity-25 hover:bg-[#F3EFE8] transition cursor-pointer"
                                 >
                                   <ArrowUp className="w-3 h-3" />
                                 </button>
@@ -731,7 +756,7 @@ export default function ItineraryPanel({
                                     idx === dayStops.length - 1 || reordering
                                   }
                                   onClick={() => moveStop(item, 1)}
-                                  className="p-1.5 rounded-lg border border-[#E6E1D6] disabled:opacity-25 hover:bg-[#F3EFE8] transition cursor-pointer"
+                                  className="p-1 rounded-lg border border-[#E6E1D6] bg-white disabled:opacity-25 hover:bg-[#F3EFE8] transition cursor-pointer"
                                 >
                                   <ArrowDown className="w-3 h-3" />
                                 </button>
@@ -744,30 +769,32 @@ export default function ItineraryPanel({
                                     onChange={(e) =>
                                       moveStopToDay(item, Number(e.target.value))
                                     }
-                                    className="px-1.5 py-1 rounded-lg border border-[#E6E1D6] bg-[#FAF8F4] text-[11px] font-bold tabular-nums"
+                                    className="px-2 py-0.5 rounded-lg border border-[#E6E1D6] bg-[#FAF8F4] text-[11px] font-bold tabular-nums text-[#4E4B44]"
                                   >
                                     {daysArray.map((d) => (
                                       <option key={d} value={d}>
-                                        D{d}
+                                        Day {d}
                                       </option>
                                     ))}
                                   </select>
                                 )}
-                                <button
-                                  type="button"
-                                  title={
-                                    item.is_locked
-                                      ? "請先解除鎖定再移除"
-                                      : "移回景點池"
-                                  }
-                                  aria-label="移回景點池"
-                                  disabled={reordering || Boolean(item.is_locked)}
-                                  onClick={() => removeStop(p.id)}
-                                  className="p-1.5 rounded-lg text-[#68645B] disabled:opacity-25 hover:text-red-600 transition cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
                               </div>
+
+                              <button
+                                type="button"
+                                title={
+                                  item.is_locked
+                                    ? "請先解除鎖定再移回景點池"
+                                    : "移回景點池"
+                                }
+                                aria-label="移回景點池"
+                                disabled={reordering || Boolean(item.is_locked)}
+                                onClick={() => removeStop(p.id)}
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#68645B] disabled:opacity-30 hover:text-red-600 transition cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                移回
+                              </button>
                             </div>
 
                             {/* Highlighted Conflict Warnings */}
